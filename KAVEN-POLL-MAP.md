@@ -15,9 +15,13 @@ drift as the code changes; if one has moved, search for the named function. Andr
   (`messenger/SendMessagesHelper.java:3929`, `ui/Cells/ChatMessagePoll.java:573`); if every tag began with `K`, the
   spinner could jump to the wrong answer. Tag, 8 bytes: answer number (`'0'` + index), `K`, 4-character group ID,
   question number, version letter. `3K7fQ20A` is answer 3, group `7fQ2`, question 0, version A.
-- Version choice can copy the apps' answer-shuffle recipe: CRC32 of the user ID string, the option bytes and the poll
-  ID string (`messenger/utils/tlutils/TlUtils.java:277-305`; iOS uses the same recipe). For us: CRC32 of the user ID
-  and the group ID, modulo the number of versions.
+- Version choice: the first 4 bytes of SHA-256("userId:groupId") as an unsigned number, modulo the number of
+  versions (`messenger/kaven/KavenAbTag.java` `pickVersion`). Not the apps' answer-shuffle recipe (CRC32,
+  `messenger/utils/tlutils/TlUtils.java:277-305`): CRC32 is linear, so a new group ID flips every reader's result the
+  same way, and the same people would land in A in every poll. A test of 10,000 readers across two polls confirmed
+  it (all 10,000 matched with CRC32; 5,069 with SHA-256). iOS must use the same SHA-256 recipe. Reference values,
+  group `7fQ2`, versions A/B: user 1 → B, 42 → A, 777000 → A, 5000000123 → B; versions A/B/N: 1 → B, 42 → B,
+  777000 → A, 5000000123 → B.
 - Hiding works only inside our app. Unread counts and push notifications come from the server and count every
   version (Android `messenger/NotificationsController.java`, iOS `Telegram/NotificationService`). Stock Telegram
   shows every version.
