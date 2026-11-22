@@ -30,6 +30,19 @@ drift as the code changes; if one has moved, search for the named function. Andr
 - Both composers make channel polls anonymous and turn off reader-added answers, so voter lists (`PollVotesAlert`)
   don't apply to A/B polls in channels.
 
+## Built on Android so far (`messenger/kaven/`)
+
+- `KavenAbTag`: the tag (encode, decode, version pick). `KavenAbPolls`: hidden versions, the picture lock, reveal state
+  (per account, in shared preferences), and the event log (`files/kaven_ab_events.jsonl`, one JSON line per reveal,
+  vote or retracted vote, with group, question, version and answer).
+- Composer (`ChatAttachAlertPollLayout`): the Versions switch, version B and neutral questions, a picture per version
+  (version A's is the question picture, B's and N's use media indices -20 and -21, each version sent with its own
+  media pack). A version left without words reuses version A's question.
+- Reader: `ChatActivity` hides other versions, `DialogCell` shows "Poll with versions", `ChatMessagePoll` shows the
+  label, blurs the picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
+  `SendMessagesHelper.sendVote` logs every vote.
+- Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
+
 ## Android
 
 Composer: `ui/Components/ChatAttachAlertPollLayout.java`
