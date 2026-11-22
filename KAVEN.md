@@ -36,10 +36,12 @@ Telegram's servers can't be changed, so this copy does the split on the phone an
 - Votes are real and counted per version by Telegram. The demo's large totals are made up, and the README says so.
 - First check (2026-11-22, Android, test servers): the server accepts custom option bytes up to 8 bytes, stores them
   unchanged, and counts votes against them. 9 bytes or more fails with `POLL_OPTION_INVALID`. So the tag fits in 8
-  printable ASCII bytes (binary bytes untested). Proposed tag: `K`, a 4-character poll group ID (base62), the
-  question number, the version letter (A, B, or N for neutral), the answer number; for example `K7fQ20A3`. Still to
-  check: reading a tagged poll from a second account. If a later server change rejects the tag, fall back to
-  invisible characters in the question and tell Itamar.
+  printable ASCII bytes (binary bytes untested). Proposed tag: the answer number first (Android's vote spinner matches
+  answers by the first byte), then `K`, a 4-character poll group ID (base62), the question number, and the version
+  letter (A, B, or N for neutral); for example `3K7fQ20A`. An answer with media can't carry a tag, so a version's
+  picture or video goes on the question. Still to check: reading a tagged poll from a second account. If a later
+  server change rejects the tag, fall back to invisible characters in the question and tell Itamar. Where the
+  feature hooks into each app: `KAVEN-POLL-MAP.md`.
 
 ## Rules
 
