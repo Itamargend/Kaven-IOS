@@ -79,7 +79,11 @@ Gate: both stock apps build, log in on the test servers, and post to a test chan
    `org.<hex>.Telegram` bundle ID comes back for the iPhone build.
 5. To drive the simulator (screenshots, taps, recording), add XcodeBuildMCP (`npx -y xcodebuildmcp@latest mcp`),
    as `CLAUDE.md` does.
-6. Test servers: the debug accounts screen has a Test option (`submodules/DebugSettingsUI/Sources/DebugAccountsController.swift`).
+6. Test servers: the Debug menu's Accounts screen does nothing while logged out, and `--ui-test` wipes the app's data
+   on every launch. Our build adds `--kaven-test-servers` (`AppDelegate.swift`): on a fresh install, launch once with
+   it (`xcrun simctl launch <simulator> ph.telegra.Telegraph --kaven-test-servers`) and the login goes to the test
+   servers. The account remembers that, so later launches need no flag. Test data centers answer on 149.154.175.10,
+   149.154.167.40 and 149.154.175.117; the app's log shows which it uses.
 7. Itamar's iPhone comes later: his Apple ID in Xcode, Developer Mode on the phone, then
    `--xcodeManagedCodesigning` (README).
 
@@ -93,7 +97,8 @@ Gate: both stock apps build, log in on the test servers, and post to a test chan
 3. Own package ID: `APP_PACKAGE` in `gradle.properties`. The dummy `google-services.json` needs a client entry
    for the new package, or the build fails.
 4. Emulator first, with a debug build of `TMessagesProj_App`. Itamar's phone comes later (USB debugging).
-5. Test servers: `ConnectionsManager.switchBackend`, called from `ProfileActivity` and `LoginActivity`.
+5. Test servers: `ConnectionsManager.switchBackend`, called from `ProfileActivity` and `LoginActivity`. The debug
+   build's login screen has a Test Backend checkbox: tick it before entering the number.
 
 ### Both
 

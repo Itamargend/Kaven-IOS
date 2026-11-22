@@ -712,6 +712,8 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
         }
         
         let isUITest = CommandLine.arguments.contains("--ui-test")
+        // Kaven: --kaven-test-servers starts the first login on Telegram's test servers and keeps app data (see KAVEN.md).
+        let beginWithTestServers = isUITest || CommandLine.arguments.contains("--kaven-test-servers")
 
         let rootPath: String
         if isUITest {
@@ -1156,7 +1158,7 @@ private func extractAccountManagerState(records: AccountRecordsView<TelegramAcco
                         self.mainWindow.coveringView = nil
                     }
                 }
-            }, appDelegate: self, testingEnvironment: isUITest)
+            }, appDelegate: self, testingEnvironment: beginWithTestServers)
             navigationBarOverflowMenuPresenter = { [weak sharedContext] sourceView, items in
                 guard let sharedContext, let mainWindow = sharedContext.mainWindow else {
                     return
