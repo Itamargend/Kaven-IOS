@@ -13,8 +13,10 @@ drift as the code changes; if one has moved, search for the named function. Andr
   therefore goes on the question (the poll's attached media), and answer media stays off in A/B mode.
 - The answer number goes first in the tag. Android's vote-in-progress spinner matches answers by the first byte only
   (`messenger/SendMessagesHelper.java:3929`, `ui/Cells/ChatMessagePoll.java:573`); if every tag began with `K`, the
-  spinner could jump to the wrong answer. Tag, 8 bytes: answer number (`'0'` + index), `K`, 4-character group ID,
-  question number, version letter. `3K7fQ20A` is answer 3, group `7fQ2`, question 0, version A.
+  spinner could jump to the wrong answer. Tag, 8 bytes: answer number (`'0'` + index), `K` (versions A and B) or `L`
+  (A, B and neutral), 4-character group ID, question number, version letter. `3K7fQ20A` is answer 3 of an A/B poll,
+  group `7fQ2`, question 0, version A. The version count lets one message decide a reader's version, before the
+  other versions load (`messenger/kaven/KavenAbTag.java`, `KavenAbPolls.java`).
 - Version choice: the first 4 bytes of SHA-256("userId:groupId") as an unsigned number, modulo the number of
   versions (`messenger/kaven/KavenAbTag.java` `pickVersion`). Not the apps' answer-shuffle recipe (CRC32,
   `messenger/utils/tlutils/TlUtils.java:277-305`): CRC32 is linear, so a new group ID flips every reader's result the
