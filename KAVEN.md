@@ -97,9 +97,16 @@ Gate: both stock apps build, log in on the test servers, and post to a test chan
 
 ### Both
 
-- Test accounts: numbers `99966XYYYY`, where X is the data center (1 to 3); the login code is X repeated five
-  (sometimes six) times. Anyone can log into these accounts, so nothing real goes there. Make three: an owner
-  with a test channel, and two readers.
+- Test accounts: Telegram turned off the public test numbers in 2026. `99966XYYYY` with the code X repeated
+  five times now fails with `PHONE_CODE_INVALID` on all three test data centers, in our builds, with Telegram's
+  own API key, and in Telegram's own web client (`web.telegram.org/k/?test=1`). Checked 2026-11-22; Telegram's
+  answer is in tdlib/td#3083; core.telegram.org/api/auth is out of date.
+- A test-server account now needs a real phone number and must be created in an official Telegram app. On iPhone:
+  tap the Settings tab ten times quickly → Debug → Accounts → Login to another account → Test. It is a separate
+  account on separate servers, not the real Telegram account with that number. Our builds then log in to it on
+  the test servers, and the code arrives inside the official app, not by SMS (reported by others; not yet
+  checked here). Hide the number in its privacy settings, and put nothing real in it. Make three: an owner with a
+  test channel, and two readers, which takes three numbers.
 - Map the poll code, then propose how an A/B poll travels to readers' phones. Starting points:
   - iOS: `submodules/TelegramUI/Components/ComposePollScreen` (composer) and
     `submodules/TelegramUI/Components/Chat/ChatMessagePollBubbleContentNode` (the poll in a chat).
