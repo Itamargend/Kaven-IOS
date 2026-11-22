@@ -24,13 +24,19 @@ A/B polls for channels. The owner writes one poll in two or three versions; each
 
 ## How the prototype fakes it
 
-Telegram's servers can't be changed, so this copy fakes the split and the results on the phone, and the
-README says so plainly:
+Telegram's servers can't be changed, so this copy does the split on the phone and the README says so plainly
+(decision 7 in the spec):
 
-- Each account gets version A or B from its user ID and keeps it.
-- Results show made-up totals (never real people's data) plus the votes cast on the device.
-- How a posted A/B poll reaches readers' phones is still open. Decide it in phase 1, after mapping the poll
-  code, and bring the options to Itamar before building.
+- Each version posts as its own ordinary poll in the channel, with its own wording and picture or video. A poll
+  with several questions becomes one poll per question per version; the demo needs only one question.
+- The versions are linked by a short hidden tag in each answer's option bytes (the IDs the app chooses for each
+  answer; stock Telegram never shows them).
+- Our app picks each reader's version from hash(user ID + poll group), so the same people don't land in A every
+  time. It shows only that version, with the label, and hides the others in the chat list.
+- Votes are real and counted per version by Telegram. The demo's large totals are made up, and the README says so.
+- First check, once logged in on the test servers: post a poll with tagged option bytes, read it back from a second
+  account, and vote. If the server rejects or rewrites the bytes, fall back to invisible characters in the
+  question and tell Itamar.
 
 ## Rules
 
@@ -62,8 +68,12 @@ Gate: both stock apps build, log in on the test servers, and post to a test chan
 3. Local config: copy `build-system/template_minimal_development_configuration.json` to
    `build-system/kaven-local-configuration.json` (gitignored) and fill it from the env file. Bundle ID:
    `org.<openssl rand -hex 8>.Telegram`, as the README says.
-4. Simulator first, which needs no codesigning: `--disableProvisioningProfiles` (README, "Tips") and
-   `--configuration=debug_sim_arm64`. Reinstall a rebuilt app the way `CLAUDE.md` describes (whole `.app` copy).
+4. Simulator first. `--disableProvisioningProfiles` exists only on `generateProject`, not on `build`. To build, pass
+   `--codesigningInformationPath build-system/fake-codesigning` and `--configuration=debug_sim_arm64`, and set
+   `team_id` to `C67CF9S4VU` and `bundle_id` to `ph.telegra.Telegraph` in the local config: the fake profiles are
+   tied to those two, and `Make.py` stops with "Could not find a valid aps-environment entitlement" otherwise.
+   The random `org.<hex>.Telegram` bundle ID comes back for the iPhone build. Reinstall a rebuilt app the way
+   `CLAUDE.md` describes (whole `.app` copy).
 5. To drive the simulator (screenshots, taps, recording), add XcodeBuildMCP (`npx -y xcodebuildmcp@latest mcp`),
    as `CLAUDE.md` does.
 6. Test servers: the debug accounts screen has a Test option (`submodules/DebugSettingsUI/Sources/DebugAccountsController.swift`).
