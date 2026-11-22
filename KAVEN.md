@@ -68,12 +68,15 @@ Gate: both stock apps build, log in on the test servers, and post to a test chan
 3. Local config: copy `build-system/template_minimal_development_configuration.json` to
    `build-system/kaven-local-configuration.json` (gitignored) and fill it from the env file. Bundle ID:
    `org.<openssl rand -hex 8>.Telegram`, as the README says.
-4. Simulator first. `--disableProvisioningProfiles` exists only on `generateProject`, not on `build`. To build, pass
-   `--codesigningInformationPath build-system/fake-codesigning` and `--configuration=debug_sim_arm64`, and set
-   `team_id` to `C67CF9S4VU` and `bundle_id` to `ph.telegra.Telegraph` in the local config: the fake profiles are
-   tied to those two, and `Make.py` stops with "Could not find a valid aps-environment entitlement" otherwise.
-   The random `org.<hex>.Telegram` bundle ID comes back for the iPhone build. Reinstall a rebuilt app the way
-   `CLAUDE.md` describes (whole `.app` copy).
+4. Simulator first. The fake profiles in `build-system/fake-codesigning` expired on 2026-10-30, so `Make.py build`
+   fails at `ProcessEntitlementsFiles`. `--disableProvisioningProfiles` exists only on `generateProject`, and
+   `--bazelArguments` is not applied by `build`. What works: run `Make.py build` once so it writes the config
+   (set `team_id` to `C67CF9S4VU` and `bundle_id` to `ph.telegra.Telegraph` in the local config and pass
+   `--codesigningInformationPath build-system/fake-codesigning`; the fake profiles are tied to those two), then run
+   `./build-input/bazel-9.2.0-darwin-arm64 build Telegram/Telegram -c dbg --ios_multi_cpus=sim_arm64
+   --watchos_cpus=arm64_32 --define=buildNumber=1 --//Telegram:disableProvisioningProfiles` (plus the other flags
+   `Make.py` printed). Install from `bazel-bin/Telegram/Telegram.ipa` the way `CLAUDE.md` describes. The random
+   `org.<hex>.Telegram` bundle ID comes back for the iPhone build.
 5. To drive the simulator (screenshots, taps, recording), add XcodeBuildMCP (`npx -y xcodebuildmcp@latest mcp`),
    as `CLAUDE.md` does.
 6. Test servers: the debug accounts screen has a Test option (`submodules/DebugSettingsUI/Sources/DebugAccountsController.swift`).
