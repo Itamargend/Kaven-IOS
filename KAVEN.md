@@ -34,9 +34,12 @@ Telegram's servers can't be changed, so this copy does the split on the phone an
 - Our app picks each reader's version from hash(user ID + poll group), so the same people don't land in A every
   time. It shows only that version, with the label, and hides the others in the chat list.
 - Votes are real and counted per version by Telegram. The demo's large totals are made up, and the README says so.
-- First check, once logged in on the test servers: post a poll with tagged option bytes, read it back from a second
-  account, and vote. If the server rejects or rewrites the bytes, fall back to invisible characters in the
-  question and tell Itamar.
+- First check (2026-11-22, Android, test servers): the server accepts custom option bytes up to 8 bytes, stores them
+  unchanged, and counts votes against them. 9 bytes or more fails with `POLL_OPTION_INVALID`. So the tag fits in 8
+  printable ASCII bytes (binary bytes untested). Proposed tag: `K`, a 4-character poll group ID (base62), the
+  question number, the version letter (A, B, or N for neutral), the answer number; for example `K7fQ20A3`. Still to
+  check: reading a tagged poll from a second account. If a later server change rejects the tag, fall back to
+  invisible characters in the question and tell Itamar.
 
 ## Rules
 
