@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+**Kaven A/B polls prototype:** read the build brief first. @KAVEN.md
+
 This file provides guidance to AI assistants when working with code in this repository. It holds what applies
 anywhere in the codebase: building, testing, driving the simulators, and the rules any change can trip. Each
 subsystem's own notes are in a `CLAUDE.md` beside its code, which Claude Code loads when files under that directory
