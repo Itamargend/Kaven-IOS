@@ -61,6 +61,10 @@ Telegram's servers can't be changed, so this copy does the split on the phone an
 
 Gate: both stock apps build, log in on the test servers, and post to a test channel.
 
+Passed 2026-11-22: the Android emulator and the iOS simulator are logged in to one owner account on the test servers,
+and each posted to the private test channel "Kaven Test". Still open: the two reader accounts, which need two more
+phone numbers, and reading a tagged poll from a second account.
+
 ### iOS (Kaven-IOS)
 
 1. `versions.json` pins Xcode 27.1 and macOS 27, and `Make.py` stops on a mismatch. `--overrideXcodeVersion`
