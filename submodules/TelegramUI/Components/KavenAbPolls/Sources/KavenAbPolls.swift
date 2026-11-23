@@ -1,0 +1,186 @@
+import Foundation
+import TelegramCore
+
+/// Kaven A/B polls on the reader's side (see KAVEN.md): which version of a poll this account sees, the picture lock
+/// (a version's picture stays blurred until tapped, and votes wait for the tap), and the event log. Same rules as
+/// Android's `KavenAbPolls.java`.
+public enum KavenAbPolls {
+    public static func poll(of message: EngineRawMessage) -> TelegramMediaPoll? {
+        return message.media.first(where: { $0 is TelegramMediaPoll }) as? TelegramMediaPoll
+    }
+
+    /// The tag of a poll with versions, or nil for an ordinary poll.
+    public static func tag(of poll: TelegramMediaPoll) -> KavenAbTag? {
+        for option in poll.options {
+            if let tag = KavenAbTag.decode(option.opaqueIdentifier) {
+                return tag
+            }
+        }
+        return nil
+    }
+
+    public static func tag(of message: EngineRawMessage) -> KavenAbTag? {
+        return self.poll(of: message).flatMap { self.tag(of: $0) }
+    }
+
+    public static func userId(_ accountPeerId: EnginePeer.Id) -> Int64 {
+        return accountPeerId.id._internalGetInt64Value()
+    }
+
+    /// True when this message is a version of a poll that this account doesn't see.
+    public static func isHiddenVersion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        guard let tag = self.tag(of: message) else {
+            return false
+        }
+        return tag.version(forUserId: self.userId(accountPeerId)) != tag.version
+    }
+
+    /// A version's picture or video sits on the question (an answer with media can't carry a tag).
+    public static func hasPicture(_ poll: TelegramMediaPoll) -> Bool {
+        if poll.attachedMedia is TelegramMediaImage {
+            return true
+        }
+        if let file = poll.attachedMedia as? TelegramMediaFile, file.isVideo {
+            return true
+        }
+        return false
+    }
+
+    /// True while this account can't vote yet: a poll with versions whose picture hasn't been tapped.
+    public static func isVoteLocked(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        guard let poll = self.poll(of: message), self.tag(of: poll) != nil, self.hasPicture(poll) else {
+            return false
+        }
+        if poll.isClosed {
+            return false
+        }
+        if let voters = poll.results.voters, voters.contains(where: { $0.selected }) {
+            return false
+        }
+        return !self.isRevealed(message, accountPeerId: accountPeerId)
+    }
+
+    // MARK: Reveal state, per account
+
+    /// Keyed by the poll's group and question, not the message ID: a poll that was just posted has a temporary local
+    /// ID until the server confirms it, and a tap made in that moment must still count afterwards.
+    private static func revealKey(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> String {
+        let prefix = "kaven_ab_polls.\(accountPeerId.toInt64()).revealed.\(message.id.peerId.toInt64())"
+        if let tag = self.tag(of: message) {
+            return "\(prefix).\(tag.groupId).\(tag.questionIndex)"
+        }
+        return "\(prefix).\(message.id.namespace).\(message.id.id)"
+    }
+
+    public static func isRevealed(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        return UserDefaults.standard.object(forKey: self.revealKey(message, accountPeerId: accountPeerId)) != nil
+    }
+
+    /// Remembers the tap on a version's picture and logs it.
+    public static func markRevealed(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) {
+        if self.isRevealed(message, accountPeerId: accountPeerId) {
+            return
+        }
+        let now = self.nowMilliseconds()
+        UserDefaults.standard.set(NSNumber(value: now), forKey: self.revealKey(message, accountPeerId: accountPeerId))
+        self.logEvent(type: "reveal", message: message, accountPeerId: accountPeerId, tag: self.tag(of: message), answerIndex: nil, at: now)
+    }
+
+    // MARK: Event log
+
+    /// One JSON line per reveal, vote or retracted vote, with the same fields as Android's log.
+    public static var eventsFileURL: URL {
+        let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return documents.appendingPathComponent("kaven_ab_events.jsonl")
+    }
+
+    private static let logQueue = DispatchQueue(label: "org.kaven.abpolls.log")
+
+    /// Logs a vote (or, with no answers, a retracted vote) on a poll with versions.
+    public static func logVote(_ message: EngineRawMessage, opaqueIdentifiers: [Data], accountPeerId: EnginePeer.Id) {
+        guard let tag = self.tag(of: message) else {
+            return
+        }
+        let now = self.nowMilliseconds()
+        if opaqueIdentifiers.isEmpty {
+            self.logEvent(type: "unvote", message: message, accountPeerId: accountPeerId, tag: tag, answerIndex: nil, at: now)
+            return
+        }
+        for identifier in opaqueIdentifiers {
+            let answerTag = KavenAbTag.decode(identifier)
+            self.logEvent(type: "vote", message: message, accountPeerId: accountPeerId, tag: tag, answerIndex: answerTag?.answerIndex, at: now)
+        }
+    }
+
+    /// Android's dialog ID for a chat: the user ID, or minus the group or channel ID.
+    private static func dialogId(_ peerId: EnginePeer.Id) -> Int64 {
+        let value = peerId.id._internalGetInt64Value()
+        if peerId.namespace == Namespaces.Peer.CloudChannel || peerId.namespace == Namespaces.Peer.CloudGroup {
+            return -value
+        }
+        return value
+    }
+
+    private static func nowMilliseconds() -> Int64 {
+        return Int64(Date().timeIntervalSince1970 * 1000.0)
+    }
+
+    private static func logEvent(type: String, message: EngineRawMessage, accountPeerId: EnginePeer.Id, tag: KavenAbTag?, answerIndex: Int?, at: Int64) {
+        var event: [String: Any] = [
+            "type": type,
+            "at": NSNumber(value: at),
+            "user": NSNumber(value: self.userId(accountPeerId)),
+            "dialog": NSNumber(value: self.dialogId(message.id.peerId)),
+            "message": NSNumber(value: message.id.id)
+        ]
+        if let tag {
+            event["group"] = tag.groupId
+            event["question"] = tag.questionIndex
+            event["version"] = String(tag.version)
+        }
+        if let answerIndex {
+            event["answer"] = answerIndex
+        }
+        guard let data = try? JSONSerialization.data(withJSONObject: event, options: [.sortedKeys]) else {
+            return
+        }
+        let url = self.eventsFileURL
+        self.logQueue.async {
+            var line = data
+            line.append(0x0A)
+            if let handle = try? FileHandle(forWritingTo: url) {
+                defer {
+                    try? handle.close()
+                }
+                let _ = try? handle.seekToEnd()
+                try? handle.write(contentsOf: line)
+            } else {
+                try? line.write(to: url)
+            }
+        }
+    }
+}
+
+/// The feature's words. English only for now: the prototype adds no keys to Telegram's localization files.
+public enum KavenAbStrings {
+    public static let pollWithVersions = "Poll with versions"
+    public static let versions = "Versions"
+    public static let versionsInfo = "Each reader sees one version. Compare the results later."
+    public static let versionsHeader = "VERSIONS"
+    public static let versionsFooter = "Version A is the question above. A version left without words uses version A's question."
+    public static let versionBPlaceholder = "Version B: new wording or a picture"
+    public static let neutralPlaceholder = "Neutral version (optional)"
+    public static let versionBNeeded = "Give version B its own wording or picture."
+    public static let versionsNoAnswerMedia = "In a poll with versions, only the questions can have pictures. Remove the picture from the answer, or turn off Versions."
+    public static let versionsTooManyAnswers = "A poll with versions can have up to 12 answers."
+    public static let revealHint = "Tap to see the picture"
+    public static let revealFirst = "Tap the picture first, then vote."
+
+    public static func posted(versionCount: Int, seenVersion: Character) -> String {
+        if seenVersion == KavenAbTag.versionNeutral {
+            return "Posted \(versionCount) versions. This account sees the neutral version."
+        } else {
+            return "Posted \(versionCount) versions. This account sees version \(seenVersion)."
+        }
+    }
+}

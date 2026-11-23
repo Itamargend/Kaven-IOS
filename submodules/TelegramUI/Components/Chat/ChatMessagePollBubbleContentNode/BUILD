@@ -14,6 +14,7 @@ swift_library(
         "//submodules/Crc32",
         "//submodules/Display",
         "//submodules/TelegramCore",
+        "//submodules/TelegramUI/Components/KavenAbPolls",
         "//submodules/TextFormat",
         "//submodules/UrlEscaping",
         "//submodules/SSignalKit/SwiftSignalKit",

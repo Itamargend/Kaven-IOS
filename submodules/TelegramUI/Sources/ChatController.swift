@@ -151,6 +151,7 @@ import ChatAgeRestrictionAlertController
 import TextProcessingScreen
 import ChatMediaEditorScreen
 import OpenUserGeneratedUrl
+import KavenAbPolls
 
 public final class ChatControllerOverlayPresentationData {
     public let expandData: (ASDisplayNode?, () -> Void)
@@ -4185,6 +4186,15 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             }
             
             if let message = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), controllerInteraction.pollActionState.pollMessageIdsInProgress[id] == nil {
+                // Kaven: in a poll with versions, a vote waits until the reader has tapped the version's picture,
+                // and every vote is logged (see KAVEN.md).
+                if !opaqueIdentifiers.isEmpty && KavenAbPolls.isVoteLocked(message, accountPeerId: strongSelf.context.account.peerId) {
+                    strongSelf.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: KavenAbStrings.revealFirst, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .current)
+                    HapticFeedback().error()
+                    return
+                }
+                KavenAbPolls.logVote(message, opaqueIdentifiers: opaqueIdentifiers, accountPeerId: strongSelf.context.account.peerId)
+
                 controllerInteraction.pollActionState.pollMessageIdsInProgress[id] = opaqueIdentifiers
                 strongSelf.chatDisplayNode.historyNode.requestMessageUpdate(id)
                 let disposables: DisposableDict<MessageId>

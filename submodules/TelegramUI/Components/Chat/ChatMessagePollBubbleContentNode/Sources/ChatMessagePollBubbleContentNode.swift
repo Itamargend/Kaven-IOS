@@ -30,6 +30,7 @@ import PlainButtonComponent
 import LottieComponent
 import UndoUI
 import TelegramStringFormatting
+import KavenAbPolls
 
 private final class ChatMessagePollOptionRadioNodeParameters: NSObject {
     let timestamp: Double
@@ -2818,8 +2819,8 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
                 let textInsets = UIEdgeInsets(top: 2.0, left: 0.0, bottom: 5.0, right: 0.0)
                 
                 let (textLayout, textApply) = makeTextLayout(TextNodeLayoutArguments(attributedString: attributedText, backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: textConstrainedSize, alignment: .natural, cutout: nil, insets: textInsets))
-                let typeText: String
-                
+                var typeText: String
+
                 var avatarPeers: [EnginePeer] = []
                 if let poll = poll {
                     for peerId in poll.results.recentVoters {
@@ -2850,6 +2851,14 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
                     }
                 } else {
                     typeText = item.presentationData.strings.MessagePoll_LabelAnonymous
+                }
+                // Kaven: readers are told the poll has versions (see KAVEN.md).
+                if let poll = poll, KavenAbPolls.tag(of: poll) != nil {
+                    if isPollEffectivelyClosed(message: EngineMessage(message), poll: poll) {
+                        typeText = typeText + " · " + KavenAbStrings.pollWithVersions
+                    } else {
+                        typeText = KavenAbStrings.pollWithVersions
+                    }
                 }
                 let (typeLayout, typeApply) = makeTypeLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: typeText, font: labelsFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: textConstrainedSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets()))
                 

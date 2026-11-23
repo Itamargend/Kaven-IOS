@@ -129,6 +129,7 @@ import ComponentFlow
 import ComponentDisplayAdapters
 import UIKitRuntimeUtils
 import ChatHistoryListViewBackend
+import KavenAbPolls
 
 extension ChatControllerImpl {
     func reloadChatLocation(chatLocation: ChatLocation, chatLocationContextHolder: Atomic<ChatLocationContextHolder?>, historyNode: ChatHistoryListNodeImpl, apply: @escaping ((ContainedViewLayoutTransition?) -> Void) -> Void) {
@@ -3626,6 +3627,11 @@ extension ChatControllerImpl {
         }, requestUnvoteInMessage: { [weak self] id in
             guard let strongSelf = self else {
                 return
+            }
+            
+            // Kaven: a retracted vote on a poll with versions is logged too (see KAVEN.md).
+            if let message = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage() {
+                KavenAbPolls.logVote(message, opaqueIdentifiers: [], accountPeerId: strongSelf.context.account.peerId)
             }
             
             var signal = strongSelf.context.engine.messages.requestMessageSelectPollOption(messageId: id, opaqueIdentifiers: [])

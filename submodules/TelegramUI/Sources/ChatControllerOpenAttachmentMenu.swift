@@ -46,6 +46,7 @@ import WalletSendScreen
 import ChatMediaEditorScreen
 import ChatMediaSend
 import BrowserUI
+import KavenAbPolls
 
 extension ChatControllerImpl {
     enum AttachMenuSubject {
@@ -2457,45 +2458,60 @@ extension ChatControllerImpl {
                         }
                     }, nil)
 
-                    var attributes: [EngineMessage.Attribute] = []
-                    if !poll.description.entities.isEmpty {
-                        attributes.append(TextEntitiesMessageAttribute(entities: poll.description.entities))
-                    }
+                    func makeMessage(_ poll: ComposedPoll) -> EnqueueMessage {
+                        var attributes: [EngineMessage.Attribute] = []
+                        if !poll.description.entities.isEmpty {
+                            attributes.append(TextEntitiesMessageAttribute(entities: poll.description.entities))
+                        }
 
-                    let message: EnqueueMessage = .message(
-                        text: poll.description.string,
-                        attributes: attributes,
-                        inlineStickers: [:],
-                        mediaReference: .standalone(media: TelegramMediaPoll(
-                            pollId: EngineMedia.Id(namespace: Namespaces.Media.LocalPoll, id: Int64.random(in: Int64.min...Int64.max)),
-                            publicity: poll.publicity,
-                            kind: poll.kind,
-                            text: poll.text.string,
-                            textEntities: poll.text.entities,
-                            options: poll.options,
-                            correctAnswers: poll.correctAnswers,
-                            results: poll.results,
-                            isClosed: false,
-                            deadlineTimeout: poll.deadlineTimeout,
-                            deadlineDate: poll.deadlineDate,
-                            pollHash: 0,
-                            openAnswers: poll.openAnswers,
-                            revotingDisabled: poll.revotingDisabled,
-                            shuffleAnswers: poll.shuffleAnswers,
-                            hideResultsUntilClose: poll.hideResultsUntilClose,
-                            isCreator: true,
-                            attachedMedia: poll.media?.media,
-                            restrictToSubscribers: poll.restrictToSubscribers,
-                            countries: poll.limitToCountries
-                        )),
-                        threadId: self.chatLocation.threadId,
-                        replyToMessageId: nil,
-                        replyToStoryId: nil,
-                        localGroupingKey: nil,
-                        correlationId: nil,
-                        bubbleUpEmojiOrStickersets: []
-                    )
-                    self.sendMessages([message.withUpdatedReplyToMessageId(replyMessageSubject)])
+                        let message: EnqueueMessage = .message(
+                            text: poll.description.string,
+                            attributes: attributes,
+                            inlineStickers: [:],
+                            mediaReference: .standalone(media: TelegramMediaPoll(
+                                pollId: EngineMedia.Id(namespace: Namespaces.Media.LocalPoll, id: Int64.random(in: Int64.min...Int64.max)),
+                                publicity: poll.publicity,
+                                kind: poll.kind,
+                                text: poll.text.string,
+                                textEntities: poll.text.entities,
+                                options: poll.options,
+                                correctAnswers: poll.correctAnswers,
+                                results: poll.results,
+                                isClosed: false,
+                                deadlineTimeout: poll.deadlineTimeout,
+                                deadlineDate: poll.deadlineDate,
+                                pollHash: 0,
+                                openAnswers: poll.openAnswers,
+                                revotingDisabled: poll.revotingDisabled,
+                                shuffleAnswers: poll.shuffleAnswers,
+                                hideResultsUntilClose: poll.hideResultsUntilClose,
+                                isCreator: true,
+                                attachedMedia: poll.media?.media,
+                                restrictToSubscribers: poll.restrictToSubscribers,
+                                countries: poll.limitToCountries
+                            )),
+                            threadId: self.chatLocation.threadId,
+                            replyToMessageId: nil,
+                            replyToStoryId: nil,
+                            localGroupingKey: nil,
+                            correlationId: nil,
+                            bubbleUpEmojiOrStickersets: []
+                        )
+                        return message.withUpdatedReplyToMessageId(replyMessageSubject)
+                    }
+                    // Kaven: a poll with versions posts each version as its own poll, version A first (see KAVEN.md).
+                    let polls = [poll] + poll.kavenVersions
+                    self.sendMessages(polls.map(makeMessage))
+
+                    if polls.count > 1, let tag = poll.options.lazy.compactMap({ KavenAbTag.decode($0.opaqueIdentifier) }).first {
+                        let seenVersion = tag.version(forUserId: KavenAbPolls.userId(self.context.account.peerId))
+                        self.present(UndoOverlayController(
+                            presentationData: self.presentationData,
+                            content: .info(title: nil, text: KavenAbStrings.posted(versionCount: polls.count, seenVersion: seenVersion), timeout: nil, customUndoText: nil),
+                            elevatedLayout: false,
+                            action: { _ in return false }
+                        ), in: .window(.root))
+                    }
                 })
             }
         )
