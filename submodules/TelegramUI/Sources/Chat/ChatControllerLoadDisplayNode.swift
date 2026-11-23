@@ -679,6 +679,14 @@ extension ChatControllerImpl {
     }
     
     func loadDisplayNodeImpl() {
+        // Kaven: a poll in this chat unlocks once its version's video was played to the end (see KAVEN.md).
+        self.kavenAbPollsObserver = NotificationCenter.default.addObserver(forName: KavenAbPolls.didChangeNotification, object: nil, queue: .main, using: { [weak self] notification in
+            guard let self, let messageId = notification.userInfo?["messageId"] as? EngineMessage.Id else {
+                return
+            }
+            self.chatDisplayNode.historyNode.requestMessageUpdate(messageId)
+        })
+        
         self.navigationBar?.backPressed = { [weak self] in
             guard let self else {
                 return

@@ -16,6 +16,7 @@ import ChatMessageInteractiveMediaNode
 import ChatControllerInteraction
 import InvisibleInkDustNode
 import TelegramUniversalVideoContent
+import KavenAbPolls
 
 public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
     override public var supportsMosaic: Bool {
@@ -247,6 +248,12 @@ public class ChatMessageMediaBubbleContentNode: ChatMessageBubbleContentNode {
                 }
             }
                         
+            // Kaven: a poll version's video unlocks the vote once played to the end in the full-screen player, so it
+            // doesn't play muted in the chat meanwhile (see KAVEN.md).
+            if KavenAbPolls.lockReason(item.message, accountPeerId: item.context.account.peerId) == .video {
+                automaticPlayback = false
+            }
+            
             if let extendedMedia, case let .full(media) = extendedMedia {
                 if let telegramImage = media as? TelegramMediaImage {
                     if shouldDownloadMediaAutomatically(settings: item.controllerInteraction.automaticMediaDownloadSettings, peerType: item.associatedData.automaticDownloadPeerType, networkType: item.associatedData.automaticDownloadNetworkType, authorPeerId: item.message.author?.id, contactsPeerIds: item.associatedData.contactsPeerIds, media: .image(telegramImage)) {

@@ -378,6 +378,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     var botCallbackAlertMessageDisposable: Disposable?
     
     var selectMessagePollOptionDisposables: DisposableDict<MessageId>?
+    /// Kaven: refreshes a poll in this chat once its version's video was played to the end (see KAVEN.md).
+    var kavenAbPollsObserver: NSObjectProtocol?
     var selectPollOptionFeedback: HapticFeedback?
     
     var updateMessageTodoDisposables: DisposableDict<MessageId>?
@@ -4188,8 +4190,10 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             if let message = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), controllerInteraction.pollActionState.pollMessageIdsInProgress[id] == nil {
                 // Kaven: in a poll with versions, a vote waits until the reader has tapped the version's picture,
                 // and every vote is logged (see KAVEN.md).
-                if !opaqueIdentifiers.isEmpty && KavenAbPolls.isVoteLocked(message, accountPeerId: strongSelf.context.account.peerId) {
-                    strongSelf.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: KavenAbStrings.revealFirst, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .current)
+                let kavenLock: KavenAbPolls.LockReason = opaqueIdentifiers.isEmpty ? .none : KavenAbPolls.lockReason(message, accountPeerId: strongSelf.context.account.peerId)
+                if kavenLock != .none {
+                    let kavenText = kavenLock == .video ? KavenAbStrings.watchFirst : KavenAbStrings.revealFirst
+                    strongSelf.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: kavenText, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .current)
                     HapticFeedback().error()
                     return
                 }
@@ -7208,6 +7212,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     deinit {
         let _ = ChatControllerCount.modify { value in
             return value - 1
+        }
+        if let kavenAbPollsObserver = self.kavenAbPollsObserver {
+            NotificationCenter.default.removeObserver(kavenAbPollsObserver)
         }
 
         self.richTextCheckboxCompletionObserver?.dispose()

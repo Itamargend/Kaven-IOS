@@ -1,9 +1,9 @@
 import Foundation
 import TelegramCore
 
-/// Kaven A/B polls on the reader's side (see KAVEN.md): which version of a poll this account sees, the picture lock
-/// (a version's picture stays blurred until tapped, and votes wait for the tap), and the event log. Same rules as
-/// Android's `KavenAbPolls.java`.
+/// Kaven A/B polls on the reader's side (see KAVEN.md): which version of a poll this account sees, the vote lock (a
+/// version's picture stays blurred until tapped; its video has to be played to the end), and the event log. Same
+/// rules as Android's `KavenAbPolls.java`.
 public enum KavenAbPolls {
     public static func poll(of message: EngineRawMessage) -> TelegramMediaPoll? {
         return message.media.first(where: { $0 is TelegramMediaPoll }) as? TelegramMediaPoll
@@ -37,27 +37,48 @@ public enum KavenAbPolls {
 
     /// A version's picture or video sits on the question (an answer with media can't carry a tag).
     public static func hasPicture(_ poll: TelegramMediaPoll) -> Bool {
-        if poll.attachedMedia is TelegramMediaImage {
-            return true
-        }
+        return poll.attachedMedia is TelegramMediaImage
+    }
+
+    public static func hasVideo(_ poll: TelegramMediaPoll) -> Bool {
         if let file = poll.attachedMedia as? TelegramMediaFile, file.isVideo {
             return true
         }
         return false
     }
 
-    /// True while this account can't vote yet: a poll with versions whose picture hasn't been tapped.
-    public static func isVoteLocked(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
-        guard let poll = self.poll(of: message), self.tag(of: poll) != nil, self.hasPicture(poll) else {
-            return false
+    /// What still stands between this account and the vote.
+    public enum LockReason {
+        case none
+        /// The version's picture hasn't been tapped yet.
+        case picture
+        /// The version's video hasn't been played to the end yet.
+        case video
+    }
+
+    /// The lock on a poll with versions. A poll already voted on, or closed, is never locked.
+    public static func lockReason(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> LockReason {
+        guard let poll = self.poll(of: message), self.tag(of: poll) != nil else {
+            return .none
         }
         if poll.isClosed {
-            return false
+            return .none
         }
         if let voters = poll.results.voters, voters.contains(where: { $0.selected }) {
-            return false
+            return .none
         }
-        return !self.isRevealed(message, accountPeerId: accountPeerId)
+        if self.hasPicture(poll) {
+            return self.isRevealed(message, accountPeerId: accountPeerId) ? .none : .picture
+        }
+        if self.hasVideo(poll) {
+            return self.isWatched(message, accountPeerId: accountPeerId) ? .none : .video
+        }
+        return .none
+    }
+
+    /// True while this account can't vote yet.
+    public static func isVoteLocked(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        return self.lockReason(message, accountPeerId: accountPeerId) != .none
     }
 
     // MARK: Reveal state, per account
@@ -70,6 +91,32 @@ public enum KavenAbPolls {
             return "\(prefix).\(tag.groupId).\(tag.questionIndex)"
         }
         return "\(prefix).\(message.id.namespace).\(message.id.id)"
+    }
+
+    private static func watchedKey(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> String {
+        return self.revealKey(message, accountPeerId: accountPeerId).replacingOccurrences(of: ".revealed.", with: ".watched.")
+    }
+
+    public static func isWatched(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        return UserDefaults.standard.object(forKey: self.watchedKey(message, accountPeerId: accountPeerId)) != nil
+    }
+
+    /// Posted on the main queue after a version's video was played to the end, with the message ID as `messageId`,
+    /// so an open chat can unlock the poll.
+    public static let didChangeNotification = Notification.Name("KavenAbPollsDidChange")
+
+    /// Remembers that the version's video was played to the end, logs it, and tells open chats.
+    public static func markWatched(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) {
+        if self.isWatched(message, accountPeerId: accountPeerId) {
+            return
+        }
+        let now = self.nowMilliseconds()
+        UserDefaults.standard.set(NSNumber(value: now), forKey: self.watchedKey(message, accountPeerId: accountPeerId))
+        self.logEvent(type: "watched", message: message, accountPeerId: accountPeerId, tag: self.tag(of: message), answerIndex: nil, at: now)
+        let messageId = message.id
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: self.didChangeNotification, object: nil, userInfo: ["messageId": messageId])
+        }
     }
 
     public static func isRevealed(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
@@ -161,6 +208,32 @@ public enum KavenAbPolls {
     }
 }
 
+/// Decides when a looping clip has been played to the end. Players loop clips of up to 30 seconds instead of ending
+/// them, so the end counts as reached when the position comes within a quarter second of the end, or jumps back to
+/// the start from the clip's last fifth. Same rule as Android's `KavenAbPolls.onVideoProgress`.
+public final class KavenAbVideoWatcher {
+    private var lastPosition: Double?
+
+    public init() {
+    }
+
+    /// Feed the player's position and the clip's duration, in seconds; true once the end has been reached.
+    public func update(position: Double, duration: Double) -> Bool {
+        guard duration > 0.0, position >= 0.0 else {
+            return false
+        }
+        let last = self.lastPosition
+        self.lastPosition = position
+        if position >= duration - 0.25 {
+            return true
+        }
+        if let last, last >= duration * 0.8, position < last - 0.5 {
+            return true
+        }
+        return false
+    }
+}
+
 /// The feature's words. English only for now: the prototype adds no keys to Telegram's localization files.
 public enum KavenAbStrings {
     public static let pollWithVersions = "Poll with versions"
@@ -168,13 +241,15 @@ public enum KavenAbStrings {
     public static let versionsInfo = "Each reader sees one version. Compare the results later."
     public static let versionsHeader = "VERSIONS"
     public static let versionsFooter = "Version A is the question above. A version left without words uses version A's question."
-    public static let versionBPlaceholder = "Version B: new wording or a picture"
+    public static let versionBPlaceholder = "Version B: new wording, picture or video"
     public static let neutralPlaceholder = "Neutral version (optional)"
-    public static let versionBNeeded = "Give version B its own wording or picture."
-    public static let versionsNoAnswerMedia = "In a poll with versions, only the questions can have pictures. Remove the picture from the answer, or turn off Versions."
+    public static let versionBNeeded = "Give version B its own wording, picture or video."
+    public static let versionsNoAnswerMedia = "In a poll with versions, only the questions can have a picture or video. Remove it from the answer, or turn off Versions."
     public static let versionsTooManyAnswers = "A poll with versions can have up to 12 answers."
     public static let revealHint = "Tap to see the picture"
     public static let revealFirst = "Tap the picture first, then vote."
+    public static let watchHint = "Watch to the end to vote"
+    public static let watchFirst = "Watch the video to the end, then vote."
 
     public static func posted(versionCount: Int, seenVersion: Character) -> String {
         if seenVersion == KavenAbTag.versionNeutral {
