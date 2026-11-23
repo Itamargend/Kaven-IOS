@@ -32,26 +32,36 @@ drift as the code changes; if one has moved, search for the named function. Andr
 
 ## Built on Android so far (`messenger/kaven/`)
 
-- `KavenAbTag`: the tag (encode, decode, version pick). `KavenAbPolls`: hidden versions, the picture lock, reveal state
-  (per account, in shared preferences), and the event log (`files/kaven_ab_events.jsonl`, one JSON line per reveal,
-  vote or retracted vote, with group, question, version and answer).
-- Composer (`ChatAttachAlertPollLayout`): the Versions switch, version B and neutral questions, a picture per version
-  (version A's is the question picture, B's and N's use media indices -20 and -21, each version sent with its own
+- `KavenAbTag`: the tag (encode, decode, version pick). `KavenAbPolls`: hidden versions, the picture and video locks,
+  reveal and watched state (per account, in shared preferences), and the event log (`files/kaven_ab_events.jsonl`, one
+  JSON line per reveal, watched clip, vote or retracted vote, with group, question, version and answer).
+- Composer (`ChatAttachAlertPollLayout`): the Versions switch, version B and neutral questions, a picture or video per
+  version (version A's is the question media, B's and N's use media indices -20 and -21, each version sent with its own
   media pack). A version left without words reuses version A's question.
 - Reader: `ChatActivity` hides other versions, `DialogCell` shows "Poll with versions", `ChatMessagePoll` shows the
   label, blurs the picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
   `SendMessagesHelper.sendVote` logs every vote.
+- Video versions: the clip's badge reads "0:05 · Watch to the end to vote" (`PollContentDrawable.setKavenVideoLocked`),
+  and votes are refused until the clip has played to the end in the full-screen viewer. `ChatActivity` links the
+  viewer's copy of the message to the poll (`KavenAbPolls.trackVideo`); `PhotoViewer` reports progress and the end
+  (`onVideoProgress`, `onVideoEnded`). The viewer loops clips of 30 seconds or less, so a jump back from the clip's
+  last fifth also counts as the end. Playing inline in the chat doesn't count.
+- Telegram 13.2.2 couldn't send a poll with a video. With no caption, `SendMessagesHelper.sendMessage` left the poll
+  message's text null, so `MessageObject.createMessageSendInfo` dropped the video settings and the conversion never
+  started: the post stayed "sending", and the log said "multi media not ready". Our copy sets an empty text (`// Kaven`
+  next to `newMsg.media = pollSendParams.poll`). A video poll still sending when the app closes isn't resent: Telegram's
+  retry fails on it, and the post shows an error.
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
 ## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
 
 - `KavenAbTag`: the same tag and version pick as Android (checked against the reference values above).
-  `KavenAbPolls`: hidden versions, the picture lock, reveal state (per account, in `UserDefaults`), and the event log
-  (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings` holds the feature's English
+  `KavenAbPolls`: hidden versions, the picture and video locks, reveal and watched state (per account, in
+  `UserDefaults`), and the event log (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings` holds the feature's English
   words; no keys were added to Telegram's localization files. The module uses TelegramCore's engine types
   (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only shrinks.
 - Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings) and a Versions section under
-  Settings with version B and the neutral version, each with a picture from the gallery. `ComposedPoll.kavenVersions`
+  Settings with version B and the neutral version, each with a picture or video from the gallery. `ComposedPoll.kavenVersions`
   carries B and N; `ChatControllerOpenAttachmentMenu` sends one message per version and says which version this
   account sees.
 - Reader: `ChatHistoryEntriesForView` hides other versions, `ChatListItemStrings` previews "Poll with versions", the
@@ -59,8 +69,16 @@ drift as the code changes; if one has moved, search for the named function. Andr
   and dust) plus "Tap to see the picture", and `ChatController`'s `requestSelectMessagePollOptions` refuses votes until
   the tap and logs every vote. Retract Vote takes another path (`requestUnvoteInMessage` in
   `ChatControllerLoadDisplayNode`), which logs the retracted vote.
-- Reveal state on both apps is keyed by chat, poll group and question, not by message ID: a just-posted poll keeps a
-  temporary ID until the server confirms it.
+- Video versions: `ChatMessageInteractiveMediaNode` adds "Watch to the end to vote" to the clip's badge,
+  `ChatMessageMediaBubbleContentNode` turns off inline autoplay while the clip locks the vote, and `ChatController`
+  refuses votes until the clip has played to the end in the full-screen gallery. `UniversalVideoGalleryItem` samples
+  the player every 0.2 seconds (`KavenAbVideoWatcher`: within 0.25 seconds of the end, or a jump back from the last
+  fifth, since the gallery loops clips of 30 seconds or less) and calls `KavenAbPolls.markWatched`, which posts
+  `KavenAbPollsDidChange`; `ChatControllerLoadDisplayNode` then redraws that message. `ChatMessageInteractiveMediaBadge`
+  measured its label 160 points wide but sized the badge for 240, which cut the hint short; both are 240 now.
+- Reveal and watched state on both apps are keyed by chat, poll group and question, not by message ID: a just-posted
+  poll keeps a temporary ID until the server confirms it. Both live on the device, so each app (and each phone) asks
+  for its own tap or full play.
 
 ## Android
 
