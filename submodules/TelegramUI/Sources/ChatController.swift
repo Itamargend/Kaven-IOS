@@ -4001,7 +4001,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.actionSheet.destructiveActionTextColor)
                     }, action: { [weak self] _, f in
                         if let strongSelf = self {
-                            let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: [id], type: .forLocalPeer).startStandalone()
+                            // Kaven: a failed version takes the poll's other versions with it (KAVEN.md).
+                            KavenAbPolls.deleteMessages(engine: strongSelf.context.engine, messageIds: [id], type: .forLocalPeer)
                         }
                         f(.dismissWithoutContent)
                     })))
@@ -4133,7 +4134,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.actionSheet.destructiveActionTextColor)
                     }, action: { [weak self] controller, f in
                         if let strongSelf = self {
-                            let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: [id], type: .forLocalPeer).startStandalone()
+                            // Kaven: a failed version takes the poll's other versions with it (KAVEN.md).
+                            KavenAbPolls.deleteMessages(engine: strongSelf.context.engine, messageIds: [id], type: .forLocalPeer)
                         }
                         f(.dismissWithoutContent)
                     })))

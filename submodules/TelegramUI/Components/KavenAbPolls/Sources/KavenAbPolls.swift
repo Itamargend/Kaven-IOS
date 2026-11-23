@@ -1,4 +1,5 @@
 import Foundation
+import SwiftSignalKit
 import TelegramCore
 
 /// Kaven A/B polls on the reader's side (see KAVEN.md): which version of a poll this account sees, the vote lock (a
@@ -27,12 +28,65 @@ public enum KavenAbPolls {
         return accountPeerId.id._internalGetInt64Value()
     }
 
-    /// True when this message is a version of a poll that this account doesn't see.
+    /// True when this message is a version of a poll that this account doesn't see. A version that failed to send stays
+    /// visible, so its sender can retry or delete it.
     public static func isHiddenVersion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
         guard let tag = self.tag(of: message) else {
             return false
         }
+        if message.flags.contains(.Failed) {
+            return false
+        }
         return tag.version(forUserId: self.userId(accountPeerId)) != tag.version
+    }
+
+    // MARK: Deleting every version
+
+    /// Deletes the messages, and for a poll with versions every other version too (KAVEN.md): otherwise the others
+    /// stay in the chat for the readers assigned to them. The others are deleted the same way (for everyone or here).
+    public static func deleteMessages(engine: TelegramEngine, messageIds: [EngineMessage.Id], type: InteractiveMessagesDeletionType, deleteAllInGroup: Bool = false) {
+        let _ = (self.withOtherVersions(engine: engine, messageIds: messageIds)
+        |> mapToSignal { messageIds -> Signal<Void, NoError> in
+            return engine.messages.deleteMessagesInteractively(messageIds: messageIds, type: type, deleteAllInGroup: deleteAllInGroup)
+        }).startStandalone()
+    }
+
+    /// The messages plus the other versions of any poll with versions among them: same chat, poll group and question.
+    /// A poll's versions are sent together, so the others sit within a few message IDs of it.
+    public static func withOtherVersions(engine: TelegramEngine, messageIds: [EngineMessage.Id]) -> Signal<[EngineMessage.Id], NoError> {
+        return engine.data.get(EngineDataMap(messageIds.map(TelegramEngine.EngineData.Item.Messages.Message.init(id:))))
+        |> mapToSignal { originals -> Signal<[EngineMessage.Id], NoError> in
+            var polls: [(peerId: EnginePeer.Id, groupId: String, questionIndex: Int)] = []
+            var candidates: [EngineMessage.Id] = []
+            for id in messageIds {
+                guard let message = originals[id] ?? nil, let tag = self.tag(of: message._asMessage()) else {
+                    continue
+                }
+                polls.append((id.peerId, tag.groupId, tag.questionIndex))
+                for delta: Int32 in -8 ... 8 where delta != 0 {
+                    let candidate = EngineMessage.Id(peerId: id.peerId, namespace: id.namespace, id: id.id &+ delta)
+                    if !messageIds.contains(candidate) && !candidates.contains(candidate) {
+                        candidates.append(candidate)
+                    }
+                }
+            }
+            if candidates.isEmpty {
+                return .single(messageIds)
+            }
+            return engine.data.get(EngineDataMap(candidates.map(TelegramEngine.EngineData.Item.Messages.Message.init(id:))))
+            |> map { found -> [EngineMessage.Id] in
+                var result = messageIds
+                for candidate in candidates {
+                    guard let message = found[candidate] ?? nil, let tag = self.tag(of: message._asMessage()) else {
+                        continue
+                    }
+                    if polls.contains(where: { $0.peerId == candidate.peerId && $0.groupId == tag.groupId && $0.questionIndex == tag.questionIndex }) {
+                        result.append(candidate)
+                    }
+                }
+                return result
+            }
+        }
     }
 
     /// A version's picture or video sits on the question (an answer with media can't carry a tag).

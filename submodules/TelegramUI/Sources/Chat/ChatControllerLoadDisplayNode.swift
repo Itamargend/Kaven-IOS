@@ -1961,7 +1961,8 @@ extension ChatControllerImpl {
                         let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: actions.options == .deleteLocally ? .forLocalPeer : .forEveryone).startStandalone()
                         completion(.dismissWithoutContent)
                     } else if (messages.first?.flags.isSending ?? false) {
-                        let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: .forEveryone, deleteAllInGroup: true).startStandalone()
+                        // Kaven: deleting one version of a poll deletes every version (KAVEN.md).
+                        KavenAbPolls.deleteMessages(engine: self.context.engine, messageIds: Array(messageIds), type: .forEveryone, deleteAllInGroup: true)
                         completion(.dismissWithoutContent)
                     } else {
                         if actions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty {
