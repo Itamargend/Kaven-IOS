@@ -86,7 +86,10 @@ phone numbers, and reading a tagged poll from a second account.
    `./build-input/bazel-9.2.0-darwin-arm64 build Telegram/Telegram -c dbg --ios_multi_cpus=sim_arm64
    --watchos_cpus=arm64_32 --define=buildNumber=1 --//Telegram:disableProvisioningProfiles` (plus the other flags
    `Make.py` printed). Install from `bazel-bin/Telegram/Telegram.ipa` the way `CLAUDE.md` describes. The random
-   `org.<hex>.Telegram` bundle ID comes back for the iPhone build.
+   `org.<hex>.Telegram` bundle ID comes back for the iPhone build. Before `xcrun simctl install`, touch every file
+   in the unzipped `Telegram.app` (`find Payload/Telegram.app -exec touch {} +`): the ipa dates every file
+   1980-01-01, and the simulator skips a framework whose size and date look unchanged, so a rebuild can quietly
+   install old code (seen 2026-11-23). Reinstall over the app; never uninstall it, which logs the test account out.
 5. To drive the simulator (screenshots, taps, recording), add XcodeBuildMCP (`npx -y xcodebuildmcp@latest mcp`),
    as `CLAUDE.md` does.
 6. Test servers: the Debug menu's Accounts screen does nothing while logged out, and `--ui-test` wipes the app's data

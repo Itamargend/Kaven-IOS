@@ -43,6 +43,25 @@ drift as the code changes; if one has moved, search for the named function. Andr
   `SendMessagesHelper.sendVote` logs every vote.
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
+## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
+
+- `KavenAbTag`: the same tag and version pick as Android (checked against the reference values above).
+  `KavenAbPolls`: hidden versions, the picture lock, reveal state (per account, in `UserDefaults`), and the event log
+  (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings` holds the feature's English
+  words; no keys were added to Telegram's localization files. The module uses TelegramCore's engine types
+  (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only shrinks.
+- Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings) and a Versions section under
+  Settings with version B and the neutral version, each with a picture from the gallery. `ComposedPoll.kavenVersions`
+  carries B and N; `ChatControllerOpenAttachmentMenu` sends one message per version and says which version this
+  account sees.
+- Reader: `ChatHistoryEntriesForView` hides other versions, `ChatListItemStrings` previews "Poll with versions", the
+  poll bubble shows the label, `ChatMessageInteractiveMediaNode` covers the picture with Telegram's own spoiler (blur
+  and dust) plus "Tap to see the picture", and `ChatController`'s `requestSelectMessagePollOptions` refuses votes until
+  the tap and logs every vote. Retract Vote takes another path (`requestUnvoteInMessage` in
+  `ChatControllerLoadDisplayNode`), which logs the retracted vote.
+- Reveal state on both apps is keyed by chat, poll group and question, not by message ID: a just-posted poll keeps a
+  temporary ID until the server confirms it.
+
 ## Android
 
 Composer: `ui/Components/ChatAttachAlertPollLayout.java`
