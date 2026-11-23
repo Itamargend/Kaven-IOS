@@ -29,6 +29,9 @@ drift as the code changes; if one has moved, search for the named function. Andr
   shows every version.
 - Both composers make channel polls anonymous and turn off reader-added answers, so voter lists (`PollVotesAlert`)
   don't apply to A/B polls in channels.
+- Deleting a poll with versions in our app deletes every version, the same way (for everyone or only on this device);
+  otherwise the other versions would stay in the chat for the readers assigned to them. A stock client deletes only the
+  message picked. A version that failed to send isn't hidden, so its sender can retry or delete it.
 
 ## Built on Android so far (`messenger/kaven/`)
 
@@ -51,6 +54,10 @@ drift as the code changes; if one has moved, search for the named function. Andr
   started: the post stayed "sending", and the log said "multi media not ready". Our copy sets an empty text (`// Kaven`
   next to `newMsg.media = pollSendParams.poll`). A video poll still sending when the app closes isn't resent: Telegram's
   retry fails on it, and the post shows an error.
+- Deleting every version: `MessagesController.deleteMessages`, which every delete in the app goes through, hands the
+  IDs to `KavenAbPolls.deleteOtherVersions`. It reads the local database (same chat, poll group and question, posted
+  within five minutes) and deletes the other versions with the same "for everyone" choice; those deletions don't
+  search again.
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
 ## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
@@ -76,6 +83,11 @@ drift as the code changes; if one has moved, search for the named function. Andr
   fifth, since the gallery loops clips of 30 seconds or less) and calls `KavenAbPolls.markWatched`, which posts
   `KavenAbPollsDidChange`; `ChatControllerLoadDisplayNode` then redraws that message. `ChatMessageInteractiveMediaBadge`
   measured its label 160 points wide but sized the badge for 240, which cut the hint short; both are 240 now.
+- Deleting every version: the chat's deletes (`beginDeleteMessagesWithUndo` in `ChatControllerAdminBanUsers`, and
+  Delete on a failed or still-sending message in `ChatController` and `ChatControllerLoadDisplayNode`) go through
+  `KavenAbPolls.deleteMessages`. It looks up the messages within eight IDs of each one deleted (versions are sent
+  together, so they sit side by side) through the engine's message data, adds those with the same poll group and
+  question, and deletes them all the same way.
 - Reveal and watched state on both apps are keyed by chat, poll group and question, not by message ID: a just-posted
   poll keeps a temporary ID until the server confirms it. Both live on the device, so each app (and each phone) asks
   for its own tap or full play.
