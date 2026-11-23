@@ -9,6 +9,9 @@ used to build one feature for an entry to the Telegram Designers channel:
 Owner: Itamar Gendelman. Full spec and roadmap: the "Kaven for Telegram" tab of the plan,
 https://claude.ai/artifact/BFw2mSQCbd8peqBkqYp5US#f9b602f0-5a63
 
+Status, what's left, and how to build and test: `KAVEN-PLAN.md`. It also copies what the build needs from the spec,
+which tools outside claude.ai can't open.
+
 ## The feature
 
 A/B polls for channels. The owner writes one poll in two or three versions; each reader sees one.

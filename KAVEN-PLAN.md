@@ -1,0 +1,445 @@
+# Kaven A/B polls: status and plan
+
+What's built, what's left, and how to build and test it. Written 2026-11-23, when the work moved from Claude Code to
+Google Antigravity; keep it current as steps finish. Read it with the other two Kaven files:
+
+- `KAVEN.md`: the brief. The feature, how the prototype fakes it, the rules, and the setup notes from phase 1.
+- `KAVEN-POLL-MAP.md`: where the feature hooks into each app's code, and what each app has built.
+
+All three files are identical in `Kaven-ANDROID` and `Kaven-IOS`; change both copies in the same step. The spec lives in
+Itamar's plan on claude.ai (the "Kaven for Telegram" tab), which other tools can't open. Section 7 copies what the build
+needs from it. The spec stays the source of truth for design decisions.
+
+## 1. Where things stand
+
+- Phase 1 (set up) passed on 2026-11-22.
+- Phase 2 (build) is about half done. Both apps have the composer and the reader view for a poll with one question:
+  the Versions switch, version B and an optional neutral version, a picture or video per version, one version per
+  reader with a "Poll with versions" label, the picture blur and the play-to-the-end lock, the event log, and deleting
+  every version at once. All of it was checked on Telegram's test servers.
+- Both apps are called Kaven and use the Kaven icon (2026-11-23).
+- The first look started on 2026-11-23 on the iOS simulator. Itamar's notes aren't in yet.
+- Not built yet: extra questions, preview, the results screen, export, the Hebrew and dark-mode pass, the README and
+  the package.
+
+### Repos
+
+| App | Repo (private) | Based on | PR |
+| --- | --- | --- | --- |
+| Android | github.com/Itamargend/Kaven-ANDROID | Telegram for Android 13.2.2 (DrKLO/Telegram@21f7d10) | #1, draft, `ab-polls` into `main` |
+| iOS | github.com/Itamargend/Kaven-IOS | Telegram for iOS 13.2 (TelegramMessenger/Telegram-iOS@24638bc) | #1, draft, `ab-polls` into `main` |
+
+`main` holds Telegram's release plus build fixes. All feature work is on `ab-polls`; `git log origin/main..ab-polls`
+lists it (22 commits on Android, 20 on iOS before this file).
+
+### Devices on Itamar's Mac
+
+- iOS simulator: iPhone 18 Pro, iOS 27.2, UDID `C48053E8-5F31-41EC-9789-BFACCCFC8C05`. The app's bundle ID is
+  `ph.telegra.Telegraph`, because the fake signing profiles are tied to it; the home screen says Kaven.
+- Android emulator: AVD `Medium_Phone_API_37.0` (`emulator-5554`), 1080×2400 pixels. The app is
+  `app.kaven.polls.beta` (the debug build of `app.kaven.polls`).
+- Both are logged in to one owner account on Telegram's test servers. It owns the private test channel "Kaven Test".
+- No reader accounts yet: each needs another phone number (step 3.5).
+
+### The test channel
+
+"Kaven Test" holds 23 posts, IDs 1 to 23, all from the owner account. The early ones are setup and tag tests. Then come
+these polls with versions:
+
+- a picture poll with versions A and B (IDs 15 and 16)
+- a picture poll with versions A, B and neutral (IDs 17 to 19)
+- "Which clip feels calmer", a video poll (IDs 20 and 21). The owner voted Calm.
+- "Which clip feels brighter?", a video poll (IDs 22 and 23). Not voted; the clip still locks the vote for the owner
+  on both apps, which makes it a handy test.
+
+## 2. What's built
+
+### Shared design (both apps)
+
+- Each version posts as its own ordinary poll, linked to the others by an 8-byte tag in each answer's option bytes
+  (`KAVEN.md`, "How the prototype fakes it"). A version's picture or video goes on the question, because an answer
+  with media can't carry a tag; answer media is refused while Versions is on.
+- Each reader's version comes from the first 4 bytes of SHA-256("userId:groupId"), modulo the number of versions.
+  Both apps match the reference values in `KAVEN-POLL-MAP.md`, and one account gets the same version on both apps
+  (checked).
+- The owner sees one version too. After posting, a note says "Posted 2 versions. This account sees version A."
+- Composer: the Versions switch shows in channels only. Version B and the neutral version each take new wording, a
+  picture or a video. A version left without words reuses version A's question. The neutral version is optional. Up to
+  12 answers. Channel polls are anonymous and don't let readers add answers. Every poll setting (end time, hidden
+  results, subscribers only, countries, multiple answers, quiz) is copied to every version.
+- Reader: the other versions are hidden in the chat. The chat list previews "Poll with versions", and the same label
+  sits under the question.
+- Picture lock: the picture stays blurred under Telegram's own spoiler with "Tap to see the picture". A vote before
+  the tap is refused with "Tap the picture first, then vote."
+- Video lock: the clip's badge reads "0:05 · Watch to the end to vote". A vote is refused with "Watch the video to the
+  end, then vote." until the clip has played to the end in the full-screen viewer. Playing inline in the chat doesn't
+  count. The viewer loops clips of 30 seconds or less, so a jump back from the clip's last fifth also counts as the end.
+- The tap and the watched state are stored per account on the device, keyed by chat, poll group and question (not by
+  message ID, since a just-posted poll keeps a temporary ID until the server confirms it).
+- Event log: one JSON line per reveal, watched clip, vote and retracted vote, with group, question, version and answer.
+  Android writes `files/kaven_ab_events.jsonl`, iOS `Documents/kaven_ab_events.jsonl`.
+- Delete: deleting one version deletes every version the same way (for everyone, or only on this device). A version
+  that failed to send isn't hidden, so it can be retried or deleted.
+
+### Android (paths start at `TMessagesProj/src/main/java/org/telegram/`)
+
+- `messenger/kaven/KavenAbTag.java` (tag and version pick) and `messenger/kaven/KavenAbPolls.java` (hiding, locks,
+  reveal and watched state, event log, deleting the other versions).
+- Composer: `ui/Components/ChatAttachAlertPollLayout.java` (Versions switch, version B and neutral rows, media indices
+  -20 and -21, one poll per version via `kavenCopyForVersion`).
+- Sending: `messenger/SendMessagesHelper.java`, including a fix for stock 13.2.2, which couldn't send a poll with a
+  video (`// Kaven` next to `newMsg.media = pollSendParams.poll`).
+- Reader: `ui/ChatActivity.java` (hiding, linking the viewer to the poll), `ui/Cells/DialogCell.java` (preview),
+  `ui/Cells/ChatMessagePoll.java` and `PollContentDrawable` (label, blur, badge, refused votes), `ui/PhotoViewer.java`
+  (clip progress and end).
+- Delete: `messenger/MessagesController.java` `deleteMessages` → `KavenAbPolls.deleteOtherVersions`.
+- Words: `res/values/strings.xml`, keys `KavenPoll…` (English only).
+- Name and icon: `AppName` and `AppNameBeta` in every bundled `strings.xml`, `messenger/LocaleController.java`
+  (`getStringV2` keeps those two local), `ui/DialogsActivity.java` (title as text), `res/drawable-v26/kaven_icon_*.xml`,
+  `res/mipmap-*/ic_launcher*.png`.
+- Keys and package: `BuildVars` reads the API keys from `local.properties` through `buildConfigField`;
+  `APP_PACKAGE=app.kaven.polls` in `gradle.properties`.
+
+### iOS (paths start at `submodules/`)
+
+- `TelegramUI/Components/KavenAbPolls/Sources/KavenAbTag.swift` and `KavenAbPolls.swift` (hiding, locks, reveal and
+  watched state, event log, `KavenAbVideoWatcher`, `deleteMessages`, and `KavenAbStrings`, the feature's English words).
+- Composer: `TelegramUI/Components/ComposePollScreen` (Versions switch first under Settings, a Versions section with
+  version B and neutral, each with a picture or video). Sending: `TelegramUI/Sources/ChatControllerOpenAttachmentMenu.swift`.
+- Reader: `TelegramUI/Sources/ChatHistoryEntriesForView.swift` (hiding), `ChatListItemStrings` (preview), the poll
+  bubble (label), `ChatMessageInteractiveMediaNode` (spoiler, badge), `TelegramUI/Sources/ChatController.swift`
+  (`requestSelectMessagePollOptions` refuses votes and logs them), `ChatControllerLoadDisplayNode` (retracted votes,
+  redraw after a clip ends), `UniversalVideoGalleryItem` (clip progress), `ChatMessageInteractiveMediaBadge` (badge
+  width).
+- Delete: `TelegramUI/Sources/ChatControllerAdminBanUsers.swift`, `ChatController.swift` and
+  `Chat/ChatControllerLoadDisplayNode.swift` call `KavenAbPolls.deleteMessages`.
+- Test servers: `--kaven-test-servers` launch flag in `TelegramUI/Sources/AppDelegate.swift`.
+- Name and icon: `CFBundleDisplayName` and `composer_icon_folders` in `Telegram/BUILD`, the icon
+  `Telegram/Telegram-iOS/Kaven.icon`, and the Arabic and Korean `InfoPlist.strings`.
+
+### Checked on the test servers
+
+- 2026-11-22: custom option bytes up to 8 bytes are accepted, stored unchanged and counted; 9 or more fail with
+  `POLL_OPTION_INVALID`.
+- 2026-11-22 and 23: composer, hidden versions, label and picture lock on Android, then the same on iOS; one account
+  gets the same version on both apps.
+- 2026-11-23: video versions on both apps: post, lock, full play, unlock, vote, event log.
+- 2026-11-23: deleting a poll from either app deletes every version; the other app saw the deletions.
+- 2026-11-23: the name and icon on both home screens, and "Kaven" as the Android chat list title.
+- Not checked yet: a tagged poll read from a second account, hidden results on every version, real phones.
+
+### Known limits
+
+- Only our app hides versions. Unread counts and notifications come from the server and count every version. Stock
+  Telegram shows every version, and shows pictures unblurred (poll media ignores the spoiler flag).
+- The tap and the watched state live on the device, so each phone asks for its own tap or full play.
+- Android finds the other versions to delete in its local database (same chat, poll group and question, posted within
+  five minutes); iOS looks at the messages within eight IDs of the one deleted. A version this device never loaded
+  can be missed.
+- A video poll still sending when the Android app closes isn't resent: Telegram's own retry fails on it and the post
+  shows an error. Delete it and post again.
+- The feature's words are English only.
+
+## 3. What's left, in order
+
+Every step lands in both apps, behaves the same in both, and is checked on the test servers before it's called done.
+Then update this file and `KAVEN-POLL-MAP.md`. Steps marked "Itamar decides" wait for his answer; propose an option,
+don't pick one.
+
+### Phase 2: build
+
+Gate "Works": the demo script (section 7) runs on both phones, start to end, without a crash and without a step that
+needs explaining.
+
+**3.1 First-look fixes.** Itamar tries the composer and the reader view, first on the simulator and emulator, later on
+his phones, and lists what feels off. Fix each item in both apps. If his notes aren't in the conversation, ask for them.
+
+**3.2 The rest of the composer.**
+- "+ Add question": several questions in one poll, up to 10 (the tag's question digit runs 0 to 9). Each question in
+  each version posts as its own poll, in order, with its question number in the tag. Delete must then take every
+  question of the group, not only the matching one, and the search window has to grow: up to 10 questions × 3
+  versions is 30 messages (Android searches five minutes, iOS eight IDs).
+- Readers answer the questions "one card at a time, and each answer counts on its own" (spec). How the chat shows
+  several questions is a design call: Itamar decides. Propose one way first, for example showing the next question
+  once the one before is answered.
+- Results hidden until the poll closes: on by default when Versions is on (spec: "so early votes don't sway later
+  ones"). Check on the server that every version carries it.
+- Who sees voters: channel polls are always anonymous, and Versions only shows in channels, so in a channel this is a
+  line that says so. Whether A/B polls also come to groups, where voters can be shown: Itamar decides.
+- Limits: the end time, subscribers only and countries already exist and copy to every version. "Votes per version"
+  (a cap) has no server support: Itamar decides whether to skip it or fake it.
+- "Preview each version, then post": a look at A, B and the neutral version, with blur and lock, before posting.
+- The spec's first composer step is "choose what changes: the wording, the picture or the video". Today version B's
+  line takes any mix. Raise it with Itamar; don't change it on your own.
+
+**3.3 Results and export** (the largest step; the owner only). The spec is in section 7. A starting proposal:
+- Entry: on a poll with versions, the owner gets "Compare versions" (under the poll, where Telegram shows its own
+  results button, and in the message menu). Readers never see it.
+- A screen with a tab per version and a Compare tab, built from each app's own components so it looks native.
+- Numbers: real per-version counts come from Telegram, since each version is its own poll. The demo's large totals are
+  made up: generate a fixed demo set per poll group (seeded by the group ID, so it's the same on every launch and on
+  both apps). Whether the screen itself marks demo numbers: Itamar decides. The README says so in any case.
+- Headline: "Version B got 9 points more 'Support' than A, range 7 to 11." When the range crosses zero: "Too close to
+  call." The range is a 95% interval with the normal approximation: an answer's share p ± 1.96 × √(p(1 − p)/n), and
+  the gap pB − pA ± 1.96 × √(pA(1 − pA)/nA + pB(1 − pB)/nB). These reproduce the spec's sample rows (4,812 votes at 52%
+  gives 50.6% to 53.4%).
+- Per version: votes, each answer's share with its range, and how many readers revealed or watched before voting.
+  Over time: one line per version. By country and language: made up for the demo. Per question, when there are
+  several. With a neutral version: each version against it.
+- Export through the platform's share sheet: CSV (one row per vote), Excel (.xlsx: the same rows plus a summary sheet
+  per version with ranges) and the results image (the Compare chart as a PNG). For .xlsx, write a small OOXML zip by
+  hand: Android has `java.util.zip`, iOS has `third-party/ZipArchive`.
+- Only each reader's own phone knows when they voted and whether they revealed or watched first. So the export holds
+  the made-up demo rows plus this device's own events, and the README says so. Names never appear for a channel.
+
+**3.4 Look.** Light and dark, English and Hebrew (right to left), on both apps. Translate the feature's words
+(Android `KavenPoll…` keys, iOS `KavenAbStrings`) and check every new row, badge, note and screen in RTL.
+
+**3.5 Reader accounts and the two-phone check.** Needs Itamar.
+- He creates two more test-server accounts, each with its own phone number, in an official Telegram app (`KAVEN.md`,
+  "Both": Settings tapped ten times → Debug → Accounts → Login to another account → Test). He types the codes.
+- Log them in to our builds (Telegram allows several accounts per app) and join "Kaven Test".
+- Check: a tagged poll read from a second account; two readers who get different versions (pick a poll group where
+  their user IDs land on different versions); the label, the locks, and votes counted per version.
+
+**3.6 First look on Itamar's phones.**
+- Android: USB debugging on, then `adb install -r` the debug .apk (section 4.1).
+- iPhone: his Apple ID in Xcode, Developer Mode on the phone, then the upstream README's `--xcodeManagedCodesigning`
+  flow, which needs the random `org.<hex>.Telegram` bundle ID (`KAVEN.md`, iOS steps 3 and 7) and turns the app
+  extensions off. A free Apple ID may not cover the app group the app needs; if signing fails there, Itamar decides
+  about a paid developer account.
+
+**3.7 Demo script, start to end, on both phones** (section 7). Fix whatever feels off. That's the gate.
+
+### Phase 3: package
+
+Gate "Clear": three people who haven't seen the project can say what it does after one watch of the video.
+
+- Clean the code: one branch per app, no key anywhere in its history (search every commit for the two values from the
+  env file without printing them), and a README section at the top: an unofficial prototype, the split and the results
+  are faked on the phone, how to add your own keys. Keep Telegram's license text.
+- An Android .apk for the repo's release page.
+- The video: Itamar records both screens; put them side by side and cut them to the script's three beats. MP4, no
+  sound, 30 seconds at most.
+- Final check of the title and description (section 7). If the 250-character limit counts both, the description
+  loses about 30 characters.
+- Newcomer test (Itamar).
+
+### Phase 4: submit (only after Itamar's go)
+
+Nothing in this phase happens without his explicit go, and the public steps are his.
+- Re-read the channel's rules and latest posts (t.me/s/designers), in case anything changed since post 266.
+- Itamar's go. He makes both repos public with the .apk on the Android release page, and sends one message to
+  t.me/designers: the video, with the title, the description and both code links.
+
+### Phase 5: published
+
+Telegram's call. If it isn't picked by the date Itamar sets, he posts the video and code himself as a showcase.
+
+## 4. How to build, run and test
+
+### 4.1 Android
+
+Tools: Android Studio 2025.1.4, NDK 27.2.12479018, SDK 36 (keep `compileSdkVersion` and `targetSdkVersion` at 36; the
+Mac also has SDK 37), JDK 21 from Homebrew. The API keys come from `local.properties`, which is gitignored: never open
+it.
+
+```sh
+cd ~/Developer/kaven-telegram/Kaven-ANDROID
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home
+./gradlew :TMessagesProj_App:assembleAfatDebug -q
+ADB=~/Library/Android/sdk/platform-tools/adb
+$ADB install -r TMessagesProj_App/build/outputs/apk/afat/debug/app.apk
+$ADB shell am start -n app.kaven.polls.beta/org.telegram.ui.LaunchActivity
+```
+
+- Start the emulator, if it's off, in the background: `~/Library/Android/sdk/emulator/emulator -avd Medium_Phone_API_37.0`.
+- Look: `$ADB exec-out screencap -p > shot.png`. Tap: `$ADB shell input tap X Y` in device pixels (1080×2400).
+  Type: `$ADB shell input text '...'`. The screen's elements: `$ADB shell uiautomator dump /sdcard/ui.xml`, then
+  `$ADB exec-out cat /sdcard/ui.xml`. The emulator can lag: take a screenshot after every tap before the next one.
+- Logs: `$ADB logcat | grep -i kaven` (our log lines contain "kaven").
+- Event log: `$ADB exec-out run-as app.kaven.polls.beta cat files/kaven_ab_events.jsonl`.
+- Local database: copy `files/cache4.db` and `files/cache4.db-wal` out with `run-as ... cat` into a temporary folder,
+  open the copy read-write with `sqlite3` so the WAL applies, and query `messages_v2` (`mid, uid, date, send_state,
+  data`). Delete the copy afterwards.
+
+### 4.2 iOS
+
+Tools: Xcode 27.2. The repo pins 27.1; these builds skip the check (`KAVEN.md`, iOS step 1). The keys sit in
+`build-system/kaven-local-configuration.json` and `build-input/configuration-repository/`, both gitignored: never
+open them. They exist already. If `build-input/` gets wiped, redo `KAVEN.md` iOS step 4 (`Make.py build` once).
+
+Telegram's own `CLAUDE.md` build command needs Telegram's private signing repo and password, which this copy doesn't
+have; build with this instead. An incremental build takes a few minutes, a clean one far longer: run it in the
+background.
+
+```sh
+cd ~/Developer/kaven-telegram/Kaven-IOS
+./build-input/bazel-9.2.0-darwin-arm64 build Telegram/Telegram --keep_going \
+  --features=swift.use_global_module_cache --verbose_failures --remote_cache_async \
+  --define=buildNumber=1 --disk_cache=$HOME/telegram-bazel-cache -c dbg \
+  --ios_multi_cpus=sim_arm64 --watchos_cpus=arm64_32 \
+  '--@build_bazel_rules_swift//swift:copt="-j"' '--@build_bazel_rules_swift//swift:copt="8"' \
+  --//Telegram:disableProvisioningProfiles
+```
+
+Install over the existing app. Never uninstall it: that logs the test account out.
+
+```sh
+SIM=C48053E8-5F31-41EC-9789-BFACCCFC8C05
+D=$(mktemp -d)
+unzip -q bazel-bin/Telegram/Telegram.ipa -d "$D"
+# The ipa dates every file 1980-01-01; untouched, the simulator can keep old frameworks.
+find "$D/Payload/Telegram.app" -exec touch {} +
+xcrun simctl terminate $SIM ph.telegra.Telegraph
+xcrun simctl install $SIM "$D/Payload/Telegram.app"
+xcrun simctl launch $SIM ph.telegra.Telegraph
+```
+
+- Check the install took: compare `md5` of `Frameworks/TelegramUIFramework.framework/TelegramUIFramework` in `$D` and
+  in the installed app (`xcrun simctl get_app_container $SIM ph.telegra.Telegraph`).
+- A debug build shows a white screen for about ten seconds at launch.
+- Start the simulator, if it's off: `xcrun simctl boot $SIM; open -a Simulator`.
+- Look: `xcrun simctl io $SIM screenshot shot.png` (1206×2622 pixels, 3 per point; the screen is 402×874 points).
+- Drive: XcodeBuildMCP (`npx -y xcodebuildmcp@latest mcp`; the repo's `.xcodebuildmcp/config.yaml` turns on its
+  simulator, debugging and UI automation tools). Telegram's switches (Versions, Allow Multiple Answers) ignore quick
+  synthetic taps: press for about 150 ms. Buttons, fields and rows take normal taps.
+- Event log: `$(xcrun simctl get_app_container $SIM ph.telegra.Telegraph data)/Documents/kaven_ab_events.jsonl`.
+- Telegram's `CLAUDE.md` and `AGENTS.md` still apply for code style and the subsystem notes. Their simulator section
+  names Telegram's own simulators, which don't exist here.
+
+### 4.3 Test servers and accounts
+
+- Both apps reach Telegram's test servers: Android through the debug login screen's Test Backend checkbox, iOS through
+  `--kaven-test-servers` on the first launch after a fresh install (`KAVEN.md`, Android step 5 and iOS step 6).
+- The public 99966 test numbers are gone. A test account needs a real phone number and is created in an official
+  Telegram app (`KAVEN.md`, "Both").
+- Itamar types every login code. Never read out, copy or repeat a code (the "Telegram Notifications" chat shows them)
+  or a phone number.
+- Never log a real (production) Telegram account into these builds.
+- If Android shows "Someone just got access to your account" after a login elsewhere, leave it: it's Itamar's call.
+- Channel deletions reach the other app on its next update, about 30 seconds with the chat open.
+
+## 5. Working rules
+
+The same rules are in `.agents/rules/kaven.md` in each repo, which Antigravity loads in every conversation, and in
+`KAVEN.md`.
+
+- API keys never enter git, chat, logs or screenshots. Never open, print or paste `~/.kaven-secrets/telegram-api.env`,
+  `Kaven-ANDROID/local.properties`, `Kaven-IOS/build-system/kaven-local-configuration.json` or
+  `Kaven-IOS/build-input/configuration-repository/`.
+- Work on `ab-polls` in small commits and push `ab-polls` after every commit. Never push to `main`, never merge the
+  PRs, and ask before rewriting pushed history.
+- Nothing goes public without Itamar's go: no repo visibility change, no release, no post outside "Kaven Test", no
+  message to Telegram or anyone else.
+- No real personal data in accounts, posts, files or commits.
+- Ask before deleting channel posts or messages.
+- The build is called Kaven, never Telegram, and nothing we add uses Telegram's logo.
+
+## 6. Moving to Google Antigravity
+
+- Open `~/Developer/kaven-telegram`, the folder that holds both repos, as the workspace: almost every step touches
+  both apps. Its `AGENTS.md` (local, not in git) carries the same rules as `.agents/rules/kaven.md`, so opening one
+  repo alone works too.
+- Antigravity loads `AGENTS.md` and `.agents/rules/*.md` by itself. It doesn't read `CLAUDE.md`, which stays for
+  Claude Code sessions.
+- Keep the agent out of `Kaven-IOS/bazel-*`, `Kaven-IOS/build-input/` and `build/` folders: they are huge build
+  outputs, and `build-input/` holds the keys.
+- To drive the iOS simulator, add XcodeBuildMCP: in the agent panel, `…` → MCP Servers → Manage MCP Servers → View raw
+  config (or `.agents/mcp_config.json` in the workspace), then add:
+
+  ```json
+  {
+    "mcpServers": {
+      "XcodeBuildMCP": { "command": "npx", "args": ["-y", "xcodebuildmcp@latest", "mcp"] }
+    }
+  }
+  ```
+
+- Starter prompt for a new conversation:
+
+  > You're picking up the Kaven A/B polls prototype from another agent. Read `KAVEN.md`, `KAVEN-PLAN.md` and
+  > `KAVEN-POLL-MAP.md` in `Kaven-ANDROID` (the copies in `Kaven-IOS` are identical) and follow the rules in
+  > `AGENTS.md`. First, check the state without changing anything: both repos on `ab-polls`, clean and pushed; the
+  > Android emulator and the iOS simulator running Kaven, logged in to the test owner account. Tell me what you find.
+  > Then work through section 3 of `KAVEN-PLAN.md` in order, starting with step 3.1. My first-look notes: [paste them,
+  > or write "none yet"]. Propose each change before you code it, and stop at every "Itamar decides".
+
+## 7. The spec, as far as the build needs it
+
+Copied on 2026-11-23 from "Kaven for Telegram" (v2) in Itamar's plan on claude.ai.
+
+**The idea.** A channel owner posts one poll in two or three versions, changing the wording, the picture or the
+video. Telegram shows each reader one version, and a vote counts only after the picture is revealed or the clip ends.
+The owner gets the result with a range, and an export. No bot: it's a feature for Telegram's own polls, and the entry
+is a working demo inside Telegram's open-source apps.
+
+**Three tests.** Wording (one of two questions), picture (blurred until one tap; the tap is logged), video (the clip
+must play to the end). The answers are the same in every version, so the votes compare directly. A poll tests one of
+the three at a time. Optional neutral version: in a picture or video test, a third version shows something unrelated,
+so the result shows how much each version moved readers, not only which one won.
+
+**Creating an A/B poll.** Everything new sits behind one switch, so a normal poll stays as it is.
+1. New poll, then switch on "Versions". Choose what changes: the wording, the picture or the video.
+2. Write the question and answers once. They copy into every version.
+3. Fill in version B: new wording, or a different picture or clip. Add a neutral version if you want one.
+4. Add questions if needed: "+ Add question" puts several in one poll, answered one after another.
+5. Choose who sees voters. Anonymous by default. A group poll can show voters; a channel poll can't.
+6. Set the size and limits: votes per version or an end time, and, if wanted, only subscribers or only some
+   countries. Results stay hidden until the poll closes.
+7. Preview each version, then post. Pictures go out blurred, and clips must play to the end before the vote opens.
+   That part can't be switched off.
+
+**What readers see.** Each reader gets one version and keeps it on every device. A small "Poll with versions" label
+tells them so. The app logs the tap on a picture, or the end of a clip, together with the vote. With several
+questions, readers answer one card at a time, and each answer counts on its own.
+
+**Results and export.** When the poll closes, the owner opens a results screen with a tab per version and a Compare tab.
+- The headline (made-up numbers): "Version B got 9 points more 'Support' than A, range 7 to 11." If the range crosses
+  zero, it says "Too close to call."
+- Per version: votes, the share for each answer with its range, and how many readers revealed or watched before
+  voting.
+- Over time: Telegram's votes graph, one line per version.
+- By country and language, for groups large enough to show.
+- Per question, when the poll has several.
+- With a neutral version: each version against it.
+
+| Export | What's in it | For |
+| --- | --- | --- |
+| CSV | One row per vote: version, question, answer, time, revealed or watched; names only if the poll shows voters | Anyone's own analysis |
+| Excel | The same rows, plus a summary sheet per version with ranges | Clients and analysts |
+| Results image | The Compare chart as a picture | Posting the result back to the channel |
+
+**The data, made up and nameless.** Versions: poll, version, question, picture or clip, neutral (yes or no). Votes
+(the CSV): poll, version, question, answer, time, seen (revealed or watched); a Voter column only when the poll shows
+voters, which Telegram allows only in groups. Summary (the Excel sheet), for example:
+
+| Poll | Version | Votes | Support | Range |
+| --- | --- | --- | --- | --- |
+| P-31 | A | 4,812 | 52% | 50.6% to 53.4% |
+| P-31 | B | 4,790 | 61% | 59.6% to 62.4% |
+
+**The 30-second demo.**
+- 0 to 8 seconds: the owner switches on Versions and gives B a different picture.
+- 8 to 20 seconds: two phones side by side. Each reader sees a different blurred picture, reveals it, then votes.
+- 20 to 30 seconds: the owner opens Compare, sees the gap with its range, and taps Export.
+
+**Title:** A/B Polls: different readers, different versions
+
+**Description (232 of 250 characters):** A/B polls for channels. Each reader gets one version of a poll: different
+wording, picture or video. A vote counts only after the picture is revealed or the clip plays. The owner sees which
+version won, with a range, and exports it.
+
+**Decisions (all made).**
+1. The entry is a showcase, not Kaven's product.
+2. Built in both Telegram for Android and Telegram for iOS, side by side.
+3. The neutral version and several questions go in the description and the code, not in the 30-second video.
+4. Export: one row per vote, no names, and only totals when a version has few votes. Names only if the poll shows
+   voters, which channel polls can't.
+5. A clip vote counts after the clip plays to the end; a picture vote after the blur is tapped, and the tap is logged.
+6. Readers see a "Poll with versions" label.
+7. One real poll per version, linked by a hidden tag in the answers' IDs; our app shows each reader only their version.
+
+**Risks to keep in mind.** Split-testing messages on news channels can look like manipulation: the answer is the label
+for readers and only totals for owners and clients. A per-vote export may worry Telegram even without names: the
+fallback is totals only.
