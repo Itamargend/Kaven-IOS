@@ -43,6 +43,7 @@ import ChatMediaEditorScreen
 import Photos
 import TextFormat
 import ChatTextLinkEditUI
+import KavenAbPolls
 import AttachmentTextInputPanelNode
 import ChatEntityKeyboardInputNode
 import HashtagSearchUI
@@ -381,6 +382,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
         }
         
         self._currentPresentationData = Atomic(value: initialPresentationDataAndSettings.presentationData)
+        KavenAbStrings.setLanguageCode(initialPresentationDataAndSettings.presentationData.strings.baseLanguageCode)
         self.currentAutomaticMediaDownloadSettings = initialPresentationDataAndSettings.automaticMediaDownloadSettings
         self.currentAutodownloadSettings = Atomic(value: initialPresentationDataAndSettings.autodownloadSettings)
         self.currentMediaInputSettings = Atomic(value: initialPresentationDataAndSettings.mediaInputSettings)
@@ -484,6 +486,7 @@ public final class SharedAccountContextImpl: SharedAccountContext {
                 OverlayStatusControllerAccessibilityStrings.loading = next.strings.Channel_NotificationLoading
                 OverlayStatusControllerAccessibilityStrings.done = next.strings.Common_Done
                 if stringsUpdated {
+                    KavenAbStrings.setLanguageCode(next.strings.baseLanguageCode)
                     updateLegacyLocalization(strings: next.strings)
                 }
                 if themeUpdated {

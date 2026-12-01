@@ -168,9 +168,9 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.postAction = post
         self.showHint = showHint
 
-        var titles = ["Version A", "Version B"]
+        var titles = [KavenAbStrings.previewVersionA, KavenAbStrings.previewVersionB]
         if self.versionCount >= 3 {
-            titles.append("Neutral")
+            titles.append(KavenAbStrings.previewNeutral)
         }
         self.versionControl = UISegmentedControl(items: titles)
 
@@ -179,6 +179,8 @@ private final class KavenPollPreviewNode: ASDisplayNode {
 
         let theme = presentationData.theme
         let isDark = theme.overallDarkAppearance
+        let isRtl = KavenAbStrings.isHebrew
+        let semantic: UISemanticContentAttribute = isRtl ? .forceRightToLeft : .forceLeftToRight
 
         self.dimView.backgroundColor = UIColor(white: 0.0, alpha: 0.45)
         self.dimView.alpha = 0.0
@@ -186,26 +188,30 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.dimView.addGestureRecognizer(dimTap)
         self.view.addSubview(self.dimView)
 
+        self.sheetView.semanticContentAttribute = semantic
         self.sheetView.backgroundColor = theme.list.blocksBackgroundColor
         self.sheetView.layer.cornerRadius = 22.0
         self.sheetView.layer.maskedCorners = [.layerMinXMinYCorner, .layerMaxXMinYCorner]
         self.sheetView.clipsToBounds = true
         self.view.addSubview(self.sheetView)
 
-        self.headerLabel.text = "Preview"
+        self.headerLabel.text = KavenAbStrings.previewTitle
         self.headerLabel.font = Font.semibold(19.0)
         self.headerLabel.textColor = theme.list.itemPrimaryTextColor
+        self.headerLabel.textAlignment = isRtl ? .right : .left
         self.sheetView.addSubview(self.headerLabel)
 
         self.closeButton.setImage(UIImage(systemName: "xmark.circle.fill"), for: .normal)
         self.closeButton.tintColor = theme.list.itemSecondaryTextColor
-        self.closeButton.accessibilityLabel = "Close"
+        self.closeButton.accessibilityLabel = presentationData.strings.Common_Close
         self.closeButton.addTarget(self, action: #selector(self.closePressed), for: .touchUpInside)
         self.sheetView.addSubview(self.closeButton)
 
+        self.scrollView.semanticContentAttribute = semantic
         self.scrollView.showsVerticalScrollIndicator = false
         self.sheetView.addSubview(self.scrollView)
 
+        self.versionControl.semanticContentAttribute = semantic
         self.versionControl.selectedSegmentIndex = 0
         self.versionControl.addTarget(self, action: #selector(self.versionChanged), for: .valueChanged)
         self.scrollView.addSubview(self.versionControl)
@@ -216,7 +222,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
                 btn.tag = q
                 var config = UIButton.Configuration.plain()
                 config.contentInsets = NSDirectionalEdgeInsets(top: 6.0, leading: 12.0, bottom: 6.0, trailing: 12.0)
-                config.title = "Question \(q + 1)"
+                config.title = KavenAbStrings.questionNum(q + 1)
                 btn.configuration = config
                 btn.titleLabel?.font = Font.medium(13.0)
                 btn.layer.cornerRadius = 14.0
@@ -231,6 +237,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.chatSurface.layer.cornerRadius = 16.0
         self.scrollView.addSubview(self.chatSurface)
 
+        self.bubbleView.semanticContentAttribute = semantic
         self.bubbleView.backgroundColor = theme.list.itemBlocksBackgroundColor
         self.bubbleView.layer.cornerRadius = 14.0
         self.chatSurface.addSubview(self.bubbleView)
@@ -238,6 +245,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.channelLabel.text = channelTitle.isEmpty ? "Kaven" : channelTitle
         self.channelLabel.font = Font.semibold(14.0)
         self.channelLabel.textColor = theme.list.itemAccentColor
+        self.channelLabel.textAlignment = isRtl ? .right : .left
         self.bubbleView.addSubview(self.channelLabel)
 
         self.mediaContainer.backgroundColor = isDark ? UIColor(rgb: 0x222E3A) : UIColor(rgb: 0xE8ECEF)
@@ -286,13 +294,16 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.questionLabel.font = Font.semibold(16.0)
         self.questionLabel.textColor = theme.list.itemPrimaryTextColor
         self.questionLabel.numberOfLines = 0
+        self.questionLabel.textAlignment = isRtl ? .right : .left
         self.bubbleView.addSubview(self.questionLabel)
 
         self.subtitleLabel.font = Font.regular(13.0)
         self.subtitleLabel.textColor = theme.list.itemSecondaryTextColor
         self.subtitleLabel.numberOfLines = 1
+        self.subtitleLabel.textAlignment = isRtl ? .right : .left
         self.bubbleView.addSubview(self.subtitleLabel)
 
+        self.answersStack.semanticContentAttribute = semantic
         self.answersStack.axis = .vertical
         self.answersStack.spacing = 2.0
         self.bubbleView.addSubview(self.answersStack)
@@ -309,12 +320,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.infoNoteLabel.numberOfLines = 0
         self.scrollView.addSubview(self.infoNoteLabel)
 
-        let postTitle: String
-        if self.questionCount > 1 {
-            postTitle = "Post \(self.questionCount) questions × \(self.versionCount) versions"
-        } else {
-            postTitle = "Post \(self.versionCount) versions"
-        }
+        let postTitle = KavenAbStrings.previewPost(questionCount: self.questionCount, versionCount: self.versionCount)
         self.postButton.setTitle(postTitle, for: .normal)
         self.postButton.titleLabel?.font = Font.semibold(16.0)
         self.postButton.setTitleColor(theme.list.itemCheckColors.foregroundColor, for: .normal)
@@ -399,7 +405,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
 
         var footerParts: [String] = []
         if activePoll.hideResultsUntilClose {
-            footerParts.append("Results hidden until close")
+            footerParts.append(KavenAbStrings.previewResultsHidden)
         }
         if let timeout = activePoll.deadlineTimeout, timeout > 0 {
             let hours = Int(timeout) / 3600
@@ -409,15 +415,15 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.cardFooterLabel.text = footerParts.joined(separator: " · ")
 
         if self.selectedQuestion > 0 {
-            self.infoNoteLabel.text = "This follow-up question appears after the reader answers the previous question."
+            self.infoNoteLabel.text = KavenAbStrings.previewFollowUpNote
         } else {
             switch self.mode {
             case .wording:
-                self.infoNoteLabel.text = "Each reader sees one wording. Results stay hidden until the poll closes."
+                self.infoNoteLabel.text = KavenAbStrings.previewWordingNote
             case .picture:
-                self.infoNoteLabel.text = "Pictures go out blurred. Tap the picture above to preview the reveal."
+                self.infoNoteLabel.text = KavenAbStrings.previewPictureNote
             case .video:
-                self.infoNoteLabel.text = "Clips must play to the end before voting. Tap the clip above to preview unlocking."
+                self.infoNoteLabel.text = KavenAbStrings.previewVideoNote
             }
         }
 
@@ -466,7 +472,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
             self.videoPlayWrap.isHidden = false
             self.videoBadge.isHidden = false
             if self.mediaUnlocked {
-                self.videoBadge.text = "Watched · Voting unlocked"
+                self.videoBadge.text = KavenAbStrings.previewWatched
                 self.videoBadge.backgroundColor = UIColor(rgb: 0x1E8E3E, alpha: 0.9)
             } else {
                 var badgeText = KavenAbStrings.watchHint
@@ -500,6 +506,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
             let row = UIButton(type: .custom)
             row.tag = idx
             row.alpha = locked ? 0.55 : 1.0
+            row.semanticContentAttribute = KavenAbStrings.isHebrew ? .forceRightToLeft : .forceLeftToRight
             row.contentHorizontalAlignment = .leading
             row.addTarget(self, action: #selector(self.answerTapped(_:)), for: .touchUpInside)
 
@@ -562,13 +569,24 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.versionControl.frame = CGRect(x: 16.0, y: y, width: contentWidth, height: 34.0)
         y += 34.0 + 12.0
 
+        let isRtl = KavenAbStrings.isHebrew
         if !self.questionButtons.isEmpty {
-            var qx: CGFloat = 16.0
             let qHeight: CGFloat = 30.0
-            for btn in self.questionButtons {
-                let w = btn.sizeThatFits(CGSize(width: contentWidth, height: qHeight)).width
-                btn.frame = CGRect(x: qx, y: y, width: w, height: qHeight)
-                qx += w + 8.0
+            if isRtl {
+                var qx: CGFloat = sheetWidth - 16.0
+                for btn in self.questionButtons {
+                    let w = btn.sizeThatFits(CGSize(width: contentWidth, height: qHeight)).width
+                    qx -= w
+                    btn.frame = CGRect(x: qx, y: y, width: w, height: qHeight)
+                    qx -= 8.0
+                }
+            } else {
+                var qx: CGFloat = 16.0
+                for btn in self.questionButtons {
+                    let w = btn.sizeThatFits(CGSize(width: contentWidth, height: qHeight)).width
+                    btn.frame = CGRect(x: qx, y: y, width: w, height: qHeight)
+                    qx += w + 8.0
+                }
             }
             y += qHeight + 12.0
         }
@@ -610,7 +628,8 @@ private final class KavenPollPreviewNode: ASDisplayNode {
             self.videoPlayIcon.frame = CGRect(x: 14.0, y: 14.0, width: 24.0, height: 24.0)
 
             let badgeSize = self.videoBadge.sizeThatFits(CGSize(width: mediaSize.width - 20.0, height: 24.0))
-            self.videoBadge.frame = CGRect(x: 10.0, y: 10.0, width: min(mediaSize.width - 20.0, badgeSize.width + 18.0), height: 24.0)
+            let badgeW = min(mediaSize.width - 20.0, badgeSize.width + 18.0)
+            self.videoBadge.frame = CGRect(x: isRtl ? (mediaSize.width - badgeW - 10.0) : 10.0, y: 10.0, width: badgeW, height: 24.0)
 
             by += mediaHeight + 10.0
         }
@@ -652,8 +671,13 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         let targetFrame = CGRect(x: sheetX, y: size.height - sheetHeight, width: sheetWidth, height: sheetHeight)
         transition.updateFrame(view: self.sheetView, frame: targetFrame)
 
-        self.headerLabel.frame = CGRect(x: 20.0, y: 16.0, width: sheetWidth - 76.0, height: 26.0)
-        self.closeButton.frame = CGRect(x: sheetWidth - 46.0, y: 13.0, width: 32.0, height: 32.0)
+        if isRtl {
+            self.headerLabel.frame = CGRect(x: 56.0, y: 16.0, width: sheetWidth - 76.0, height: 26.0)
+            self.closeButton.frame = CGRect(x: 14.0, y: 13.0, width: 32.0, height: 32.0)
+        } else {
+            self.headerLabel.frame = CGRect(x: 20.0, y: 16.0, width: sheetWidth - 76.0, height: 26.0)
+            self.closeButton.frame = CGRect(x: sheetWidth - 46.0, y: 13.0, width: 32.0, height: 32.0)
+        }
         self.scrollView.frame = CGRect(x: 0.0, y: headerHeight, width: sheetWidth, height: sheetHeight - headerHeight - buttonAreaHeight)
         self.postButton.frame = CGRect(x: 16.0, y: sheetHeight - bottomPadding - 50.0, width: contentWidth, height: 50.0)
     }

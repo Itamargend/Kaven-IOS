@@ -551,14 +551,14 @@ enum KavenAbResults {
             let pts = max(1, self.jRound(gap.diffPts))
             let lo = max(1, self.jRound(gap.lowPts))
             let hi = max(lo, self.jRound(gap.highPts))
-            return "Version \(gap.leftVersion) got \(pts) points more '\(gap.answerText)' than \(gap.rightVersion), range \(lo) to \(hi)."
+            return KavenAbStrings.resultsHeadline(winner: gap.leftVersion, points: pts, answer: gap.answerText, loser: gap.rightVersion, low: lo, high: hi)
         } else if gap.highPts < 0.0 {
             let pts = max(1, self.jRound(-gap.diffPts))
             let lo = max(1, self.jRound(-gap.highPts))
             let hi = max(lo, self.jRound(-gap.lowPts))
-            return "Version \(gap.rightVersion) got \(pts) points more '\(gap.answerText)' than \(gap.leftVersion), range \(lo) to \(hi)."
+            return KavenAbStrings.resultsHeadline(winner: gap.rightVersion, points: pts, answer: gap.answerText, loser: gap.leftVersion, low: lo, high: hi)
         } else {
-            return "Too close to call."
+            return KavenAbStrings.resultsTooClose
         }
     }
 
@@ -575,7 +575,7 @@ enum KavenAbResults {
 
     static func formatInt(_ n: Int) -> String {
         let fmt = NumberFormatter()
-        fmt.locale = Locale(identifier: "en_US_POSIX")
+        fmt.locale = Locale(identifier: "en_US")
         fmt.numberStyle = .decimal
         return fmt.string(from: NSNumber(value: n)) ?? "\(n)"
     }
@@ -943,7 +943,7 @@ enum KavenAbResults {
                 let col = vs.version == "A" ? colorA : (vs.version == "B" ? colorB : colorN)
                 col.setFill()
                 cg.fillEllipse(in: CGRect(x: lx, y: y + 4.0, width: 20.0, height: 20.0))
-                let lbl = (vs.version == "N" ? "Neutral" : "Version \(vs.version)") + " (\(self.formatInt(vs.totalVotes)))"
+                let lbl = "\(KavenAbStrings.versionDisplayName(vs.version)) (\(self.formatInt(vs.totalVotes)))"
                 (lbl as NSString).draw(at: CGPoint(x: lx + 28.0, y: y), withAttributes: legAttrs)
                 lx += (lbl as NSString).size(withAttributes: legAttrs).width + 58.0
             }
@@ -984,7 +984,7 @@ enum KavenAbResults {
             let chartTop = max(y + 22.0, size.height - 360.0)
             let chartBottom = size.height - 140.0
             if chartBottom - chartTop >= 140.0 {
-                ("Votes over time" as NSString).draw(at: CGPoint(x: pad, y: chartTop - 42.0), withAttributes: ansTitleAttrs)
+                (KavenAbStrings.resultsOverTime as NSString).draw(at: CGPoint(x: pad, y: chartTop - 42.0), withAttributes: ansTitleAttrs)
                 let cl = pad + 64.0
                 let cr = size.width - pad
                 let maxV = max(1, qr.versions.map { $0.totalVotes }.max() ?? 1)
@@ -1035,7 +1035,7 @@ enum KavenAbResults {
                 .font: UIFont.systemFont(ofSize: 24.0, weight: .regular),
                 .foregroundColor: UIColor(red: 0.604, green: 0.647, blue: 0.694, alpha: 1.0)
             ]
-            ("Kaven · A/B Poll Results" as NSString).draw(at: CGPoint(x: pad, y: size.height - 96.0), withAttributes: footAttrs)
+            (KavenAbStrings.resultsFooter as NSString).draw(at: CGPoint(x: pad, y: size.height - 96.0), withAttributes: footAttrs)
         }
 
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("kaven_results_\(report.groupId).png")

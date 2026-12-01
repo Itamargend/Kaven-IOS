@@ -44,7 +44,7 @@ final class KavenResultsController: ViewController {
 
         self.title = KavenAbStrings.compareVersions
         self.navigationItem.rightBarButtonItem = UIBarButtonItem(
-            title: "Export",
+            title: KavenAbStrings.resultsExportShort,
             style: .plain,
             target: self,
             action: #selector(self.exportPressed)
@@ -55,8 +55,12 @@ final class KavenResultsController: ViewController {
         |> deliverOnMainQueue).start(next: { [weak self] data in
             guard let self else { return }
             self.presentationData = data
+            self.title = KavenAbStrings.compareVersions
+            self.navigationItem.rightBarButtonItem?.title = KavenAbStrings.resultsExportShort
             self.navigationBar?.updatePresentationData(NavigationBarPresentationData(presentationData: data), transition: .immediate)
             self.applyTheme()
+            self.rebuildQuestionChips()
+            self.rebuildTabs()
             self.rebuildBody()
         })
     }
@@ -111,6 +115,7 @@ final class KavenResultsController: ViewController {
             self.questionRow.bottomAnchor.constraint(equalTo: self.questionScroll.contentLayoutGuide.bottomAnchor),
             self.questionRow.leadingAnchor.constraint(equalTo: self.questionScroll.contentLayoutGuide.leadingAnchor),
             self.questionRow.trailingAnchor.constraint(equalTo: self.questionScroll.contentLayoutGuide.trailingAnchor),
+            self.questionRow.widthAnchor.constraint(greaterThanOrEqualTo: self.questionScroll.frameLayoutGuide.widthAnchor),
             self.questionRow.heightAnchor.constraint(equalTo: self.questionScroll.frameLayoutGuide.heightAnchor)
         ])
 
@@ -159,8 +164,20 @@ final class KavenResultsController: ViewController {
         self.scrollView.contentInset = UIEdgeInsets(top: 0.0, left: 0.0, bottom: layout.intrinsicInsets.bottom, right: 0.0)
     }
 
+    private var rtlSemantic: UISemanticContentAttribute {
+        return KavenAbStrings.isHebrew ? .forceRightToLeft : .forceLeftToRight
+    }
+
     private func applyTheme() {
         let theme = self.presentationData.theme
+        let semantic = self.rtlSemantic
+        self.displayNode.view.semanticContentAttribute = semantic
+        self.scrollView.semanticContentAttribute = semantic
+        self.contentStack.semanticContentAttribute = semantic
+        self.questionScroll.semanticContentAttribute = semantic
+        self.questionRow.semanticContentAttribute = semantic
+        self.tabsControl.semanticContentAttribute = semantic
+        self.bodyStack.semanticContentAttribute = semantic
         self.displayNode.backgroundColor = theme.list.blocksBackgroundColor
         self.scrollView.backgroundColor = theme.list.blocksBackgroundColor
         self.spinner.color = theme.list.itemSecondaryTextColor
@@ -190,14 +207,14 @@ final class KavenResultsController: ViewController {
 
     @objc private func exportPressed() {
         guard self.report != nil else { return }
-        let sheet = UIAlertController(title: "Export poll results", message: nil, preferredStyle: .actionSheet)
-        sheet.addAction(UIAlertAction(title: "CSV (.csv)", style: .default, handler: { [weak self] _ in
+        let sheet = UIAlertController(title: KavenAbStrings.resultsExportTitle, message: nil, preferredStyle: .actionSheet)
+        sheet.addAction(UIAlertAction(title: KavenAbStrings.resultsExportCsv, style: .default, handler: { [weak self] _ in
             self?.runExport(format: 0)
         }))
-        sheet.addAction(UIAlertAction(title: "Excel (.xlsx)", style: .default, handler: { [weak self] _ in
+        sheet.addAction(UIAlertAction(title: KavenAbStrings.resultsExportExcel, style: .default, handler: { [weak self] _ in
             self?.runExport(format: 1)
         }))
-        sheet.addAction(UIAlertAction(title: "Results image (.png)", style: .default, handler: { [weak self] _ in
+        sheet.addAction(UIAlertAction(title: KavenAbStrings.resultsExportImage, style: .default, handler: { [weak self] _ in
             self?.runExport(format: 2)
         }))
         sheet.addAction(UIAlertAction(title: self.presentationData.strings.Common_Cancel, style: .cancel, handler: nil))
@@ -233,7 +250,7 @@ final class KavenResultsController: ViewController {
             } catch {
                 DispatchQueue.main.async {
                     guard let self else { return }
-                    let alert = UIAlertController(title: nil, message: "Could not export results.", preferredStyle: .alert)
+                    let alert = UIAlertController(title: nil, message: KavenAbStrings.resultsExportFailed, preferredStyle: .alert)
                     alert.addAction(UIAlertAction(title: self.presentationData.strings.Common_OK, style: .default, handler: nil))
                     self.presentSystemController(alert)
                 }
@@ -270,15 +287,16 @@ final class KavenResultsController: ViewController {
             btn.addTarget(self, action: #selector(self.questionChipTapped(_:)), for: .touchUpInside)
             self.questionRow.addArrangedSubview(btn)
         }
+        self.questionRow.addArrangedSubview(UIView())
     }
 
     private func rebuildTabs() {
         guard let report = self.report else { return }
         let qr = report.questions[self.selectedQuestionIndex]
         self.tabsControl.removeAllSegments()
-        self.tabsControl.insertSegment(withTitle: "Compare", at: 0, animated: false)
+        self.tabsControl.insertSegment(withTitle: KavenAbStrings.tabCompare, at: 0, animated: false)
         for (idx, vs) in qr.versions.enumerated() {
-            self.tabsControl.insertSegment(withTitle: self.versionDisplayName(vs.version), at: idx + 1, animated: false)
+            self.tabsControl.insertSegment(withTitle: KavenAbStrings.versionDisplayName(vs.version), at: idx + 1, animated: false)
         }
         if self.selectedTabIndex >= self.tabsControl.numberOfSegments {
             self.selectedTabIndex = 0
@@ -311,12 +329,12 @@ final class KavenResultsController: ViewController {
         let (heroCard, heroStack) = self.makeCard()
         let testLabel: String
         switch qr.testType {
-        case .wording: testLabel = "Wording test"
-        case .picture: testLabel = "Picture test"
-        case .video: testLabel = "Video test"
+        case .wording: testLabel = KavenAbStrings.resultsTestWording
+        case .picture: testLabel = KavenAbStrings.resultsTestPicture
+        case .video: testLabel = KavenAbStrings.resultsTestVideo
         }
         heroStack.addArrangedSubview(self.makeLabel(
-            "\(testLabel) · \(qr.versionCount) versions · \(KavenAbResults.formatInt(qr.totalVotesAllVersions)) votes",
+            KavenAbStrings.resultsVersionsMeta(testLabel: testLabel, versionCount: qr.versionCount, votes: KavenAbResults.formatInt(qr.totalVotesAllVersions)),
             size: 12.0, weight: .regular, color: subColor
         ))
 
@@ -349,7 +367,12 @@ final class KavenResultsController: ViewController {
 
         calloutStack.addArrangedSubview(self.makeLabel(KavenAbResults.formatHeadline(qr.primaryGap), size: 16.0, weight: .bold, color: textColor))
         if !qr.primaryGap.significant {
-            let sub = "Difference \(KavenAbResults.formatSignedPts(qr.primaryGap.diffPts)) pts on '\(qr.primaryGap.answerText)' (95% range \(KavenAbResults.formatSignedPts(qr.primaryGap.lowPts)) to \(KavenAbResults.formatSignedPts(qr.primaryGap.highPts)))."
+            let sub = KavenAbStrings.resultsTooCloseSub(
+                diff: KavenAbResults.formatSignedPts(qr.primaryGap.diffPts),
+                answer: qr.primaryGap.answerText,
+                low: KavenAbResults.formatSignedPts(qr.primaryGap.lowPts),
+                high: KavenAbResults.formatSignedPts(qr.primaryGap.highPts)
+            )
             calloutStack.addArrangedSubview(self.makeLabel(sub, size: 12.5, weight: .regular, color: subColor))
         }
 
@@ -357,7 +380,7 @@ final class KavenResultsController: ViewController {
         gapView.heightAnchor.constraint(equalToConstant: 52.0).isActive = true
         calloutStack.addArrangedSubview(gapView)
 
-        let ciNote = self.makeLabel("95% confidence interval", size: 11.0, weight: .regular, color: subColor)
+        let ciNote = self.makeLabel(KavenAbStrings.resultsConfidenceNote, size: 11.0, weight: .regular, color: subColor)
         ciNote.textAlignment = .center
         calloutStack.addArrangedSubview(ciNote)
 
@@ -366,12 +389,13 @@ final class KavenResultsController: ViewController {
 
         // 2. Answers by version card
         let (ansCard, ansStack) = self.makeCard()
-        ansStack.addArrangedSubview(self.makeSectionHeader("Answers by version"))
+        ansStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsAnswersTitle))
 
         let legendRow = UIStackView()
         legendRow.axis = .horizontal
         legendRow.spacing = 14.0
         legendRow.alignment = .center
+        legendRow.semanticContentAttribute = self.rtlSemantic
         for vs in qr.versions {
             legendRow.addArrangedSubview(self.makeLegendItem(version: vs.version, color: Self.versionColor(vs.version), textColor: subColor))
         }
@@ -398,7 +422,7 @@ final class KavenResultsController: ViewController {
         }
 
         let totalsText = qr.versions.map { vs -> String in
-            let lbl = vs.version == "N" ? "Neutral" : String(vs.version)
+            let lbl = vs.version == "N" ? KavenAbStrings.previewNeutral : String(vs.version)
             return "\(lbl): \(KavenAbResults.formatInt(vs.totalVotes))"
         }.joined(separator: "  ·  ")
         ansStack.addArrangedSubview(self.makeLabel(totalsText, size: 12.0, weight: .regular, color: subColor))
@@ -407,7 +431,7 @@ final class KavenResultsController: ViewController {
         // 3. Against neutral card (3-version polls only)
         if let aVsN = qr.aVsNeutral, let bVsN = qr.bVsNeutral {
             let (neutralCard, neutralStack) = self.makeCard()
-            neutralStack.addArrangedSubview(self.makeSectionHeader("Against neutral"))
+            neutralStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsVersusNeutral))
             neutralStack.addArrangedSubview(self.makeVsNeutralRow(version: "A", gap: aVsN, textColor: textColor, subColor: subColor))
             neutralStack.addArrangedSubview(self.makeVsNeutralRow(version: "B", gap: bVsN, textColor: textColor, subColor: subColor))
             self.bodyStack.addArrangedSubview(neutralCard)
@@ -415,7 +439,7 @@ final class KavenResultsController: ViewController {
 
         // 4. Votes over time card
         let (chartCard, chartStack) = self.makeCard()
-        chartStack.addArrangedSubview(self.makeSectionHeader("Votes over time"))
+        chartStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsOverTime))
         let chart = KavenOverTimeChartView(versions: qr.versions, mutedColor: subColor)
         chart.heightAnchor.constraint(equalToConstant: 175.0).isActive = true
         chartStack.addArrangedSubview(chart)
@@ -423,13 +447,13 @@ final class KavenResultsController: ViewController {
 
         // 5. By country card
         let (countryCard, countryStack) = self.makeCard()
-        countryStack.addArrangedSubview(self.makeSectionHeader("By country"))
+        countryStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsByCountry))
         self.appendSegmentRows(to: countryStack, rows: qr.countries, hasNeutral: qr.versionCount == 3, textColor: textColor, subColor: subColor)
         self.bodyStack.addArrangedSubview(countryCard)
 
         // 6. By language card
         let (langCard, langStack) = self.makeCard()
-        langStack.addArrangedSubview(self.makeSectionHeader("By language"))
+        langStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsByLanguage))
         self.appendSegmentRows(to: langStack, rows: qr.languages, hasNeutral: qr.versionCount == 3, textColor: textColor, subColor: subColor)
         self.bodyStack.addArrangedSubview(langCard)
     }
@@ -442,15 +466,16 @@ final class KavenResultsController: ViewController {
 
         // 1. Version header + KPI tiles
         let (headerCard, headerStack) = self.makeCard()
-        headerStack.addArrangedSubview(self.makeLabel(self.versionDisplayName(vs.version), size: 12.5, weight: .bold, color: vColor))
+        headerStack.addArrangedSubview(self.makeLabel(KavenAbStrings.versionDisplayName(vs.version), size: 12.5, weight: .bold, color: vColor))
         headerStack.addArrangedSubview(self.makeLabel(vs.question, size: 16.0, weight: .semibold, color: textColor))
 
         let kpiRow = UIStackView()
         kpiRow.axis = .horizontal
         kpiRow.spacing = 10.0
         kpiRow.distribution = .fillEqually
+        kpiRow.semanticContentAttribute = self.rtlSemantic
         kpiRow.addArrangedSubview(self.makeKpiBox(
-            label: "Total votes",
+            label: KavenAbStrings.resultsTotalVotes,
             value: KavenAbResults.formatInt(vs.totalVotes),
             sub: nil,
             textColor: textColor,
@@ -461,16 +486,16 @@ final class KavenResultsController: ViewController {
         let secondValue: String
         let secondSub: String?
         if qr.testType == .picture {
-            secondTitle = "Revealed before voting"
+            secondTitle = KavenAbStrings.resultsRevealedBeforeVote
             secondValue = KavenAbResults.formatInt(vs.seenCount)
             secondSub = KavenAbResults.formatPct(vs.seenPct)
         } else if qr.testType == .video {
-            secondTitle = "Watched before voting"
+            secondTitle = KavenAbStrings.resultsWatchedBeforeVote
             secondValue = KavenAbResults.formatInt(vs.seenCount)
             secondSub = KavenAbResults.formatPct(vs.seenPct)
         } else {
             let totalAll = max(1, qr.totalVotesAllVersions)
-            secondTitle = "Share of total"
+            secondTitle = KavenAbStrings.resultsShareOfTotal
             secondValue = KavenAbResults.formatPct(100.0 * Double(vs.totalVotes) / Double(totalAll))
             secondSub = nil
         }
@@ -486,7 +511,7 @@ final class KavenResultsController: ViewController {
 
         // 2. Detailed answers
         let (ansCard, ansStack) = self.makeCard()
-        ansStack.addArrangedSubview(self.makeSectionHeader("Answers"))
+        ansStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsAnswersSingle))
         for asItem in vs.answers {
             let itemStack = UIStackView()
             itemStack.axis = .vertical
@@ -495,6 +520,7 @@ final class KavenResultsController: ViewController {
             let top = UIStackView()
             top.axis = .horizontal
             top.alignment = .center
+            top.semanticContentAttribute = self.rtlSemantic
             top.addArrangedSubview(self.makeLabel(asItem.text, size: 14.5, weight: .semibold, color: textColor))
             let pctLbl = self.makeLabel(KavenAbResults.formatPct(asItem.sharePct), size: 14.5, weight: .bold, color: vColor)
             pctLbl.setContentHuggingPriority(.required, for: .horizontal)
@@ -502,10 +528,11 @@ final class KavenResultsController: ViewController {
             itemStack.addArrangedSubview(top)
 
             let bar = KavenProgressBarView(fraction: CGFloat(asItem.sharePct / 100.0), color: vColor, mutedColor: subColor)
+            bar.semanticContentAttribute = self.rtlSemantic
             bar.heightAnchor.constraint(equalToConstant: 8.0).isActive = true
             itemStack.addArrangedSubview(bar)
 
-            let meta = "\(KavenAbResults.formatInt(asItem.votes)) votes  ·  \(KavenAbResults.formatPct(asItem.lowPct)) to \(KavenAbResults.formatPct(asItem.highPct))"
+            let meta = "\(KavenAbStrings.resultsVotesCount(KavenAbResults.formatInt(asItem.votes)))  ·  \(KavenAbStrings.resultsRange(KavenAbResults.formatPct(asItem.lowPct), KavenAbResults.formatPct(asItem.highPct)))"
             itemStack.addArrangedSubview(self.makeLabel(meta, size: 12.0, weight: .regular, color: subColor))
             ansStack.addArrangedSubview(itemStack)
         }
@@ -513,7 +540,7 @@ final class KavenResultsController: ViewController {
 
         // 3. Over time chart
         let (chartCard, chartStack) = self.makeCard()
-        chartStack.addArrangedSubview(self.makeSectionHeader("Votes over time"))
+        chartStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsOverTime))
         let chart = KavenOverTimeChartView(versions: [vs], mutedColor: subColor)
         chart.heightAnchor.constraint(equalToConstant: 165.0).isActive = true
         chartStack.addArrangedSubview(chart)
@@ -523,7 +550,7 @@ final class KavenResultsController: ViewController {
     private func buildBottomExportButton() {
         let theme = self.presentationData.theme
         var config = UIButton.Configuration.filled()
-        config.title = "Export results"
+        config.title = KavenAbStrings.resultsExportButton
         config.baseBackgroundColor = theme.list.itemAccentColor
         config.baseForegroundColor = .white
         config.cornerStyle = .medium
@@ -567,6 +594,7 @@ final class KavenResultsController: ViewController {
         label.text = text
         label.font = UIFont.systemFont(ofSize: size, weight: weight)
         label.textColor = color
+        label.textAlignment = KavenAbStrings.isHebrew ? .right : .left
         label.numberOfLines = 0
         return label
     }
@@ -576,6 +604,7 @@ final class KavenResultsController: ViewController {
         row.axis = .horizontal
         row.alignment = .top
         row.spacing = 8.0
+        row.semanticContentAttribute = self.rtlSemantic
 
         let badge = UILabel()
         badge.text = String(version)
@@ -598,13 +627,14 @@ final class KavenResultsController: ViewController {
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 5.0
+        row.semanticContentAttribute = self.rtlSemantic
         let dot = UIView()
         dot.backgroundColor = color
         dot.layer.cornerRadius = 4.5
         dot.widthAnchor.constraint(equalToConstant: 9.0).isActive = true
         dot.heightAnchor.constraint(equalToConstant: 9.0).isActive = true
         row.addArrangedSubview(dot)
-        row.addArrangedSubview(self.makeLabel(self.versionDisplayName(version), size: 12.0, weight: .semibold, color: textColor))
+        row.addArrangedSubview(self.makeLabel(KavenAbStrings.versionDisplayName(version), size: 12.0, weight: .semibold, color: textColor))
         return row
     }
 
@@ -613,6 +643,7 @@ final class KavenResultsController: ViewController {
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 6.0
+        row.semanticContentAttribute = self.rtlSemantic
 
         let letter = self.makeLabel(tag, size: 12.0, weight: .bold, color: barColor)
         letter.textAlignment = .center
@@ -620,6 +651,7 @@ final class KavenResultsController: ViewController {
         row.addArrangedSubview(letter)
 
         let bar = KavenProgressBarView(fraction: CGFloat(stat.sharePct / 100.0), color: barColor, mutedColor: subColor)
+        bar.semanticContentAttribute = self.rtlSemantic
         bar.heightAnchor.constraint(equalToConstant: 9.0).isActive = true
         row.addArrangedSubview(bar)
 
@@ -641,18 +673,27 @@ final class KavenResultsController: ViewController {
         row.axis = .horizontal
         row.alignment = .center
         row.spacing = 8.0
-        row.addArrangedSubview(self.makeLabel("Version \(version) vs Neutral", size: 14.0, weight: .semibold, color: textColor))
+        row.semanticContentAttribute = self.rtlSemantic
+        row.addArrangedSubview(self.makeLabel(KavenAbStrings.resultsVsNeutralRow(version), size: 14.0, weight: .semibold, color: textColor))
 
         let valStr: String
         let valColor: UIColor
         if gap.significant {
-            valStr = "\(KavenAbResults.formatSignedPts(gap.diffPts)) pts (range \(KavenAbResults.formatSignedPts(gap.lowPts)) to \(KavenAbResults.formatSignedPts(gap.highPts)))"
+            valStr = KavenAbStrings.resultsPointsRange(
+                diff: KavenAbResults.formatSignedPts(gap.diffPts),
+                low: KavenAbResults.formatSignedPts(gap.lowPts),
+                high: KavenAbResults.formatSignedPts(gap.highPts)
+            )
             valColor = Self.versionColor(version)
         } else {
-            valStr = "Too close to call (\(KavenAbResults.formatSignedPts(gap.lowPts)) to \(KavenAbResults.formatSignedPts(gap.highPts)))"
+            valStr = KavenAbStrings.resultsNoDelta(
+                low: KavenAbResults.formatSignedPts(gap.lowPts),
+                high: KavenAbResults.formatSignedPts(gap.highPts)
+            )
             valColor = subColor
         }
         let right = self.makeLabel(valStr, size: 13.0, weight: gap.significant ? .semibold : .regular, color: valColor)
+        right.textAlignment = KavenAbStrings.isHebrew ? .left : .right
         right.setContentHuggingPriority(.required, for: .horizontal)
         row.addArrangedSubview(right)
         return row
@@ -664,12 +705,13 @@ final class KavenResultsController: ViewController {
             row.axis = .horizontal
             row.alignment = .center
             row.spacing = 8.0
+            row.semanticContentAttribute = self.rtlSemantic
 
             let left = UIStackView()
             left.axis = .vertical
             left.spacing = 2.0
-            left.addArrangedSubview(self.makeLabel(r.name, size: 14.0, weight: .regular, color: textColor))
-            left.addArrangedSubview(self.makeLabel("\(KavenAbResults.formatInt(r.totalVotes)) votes", size: 11.5, weight: .regular, color: subColor))
+            left.addArrangedSubview(self.makeLabel(KavenAbStrings.segmentName(r.name), size: 14.0, weight: .regular, color: textColor))
+            left.addArrangedSubview(self.makeLabel(KavenAbStrings.resultsVotesCount(KavenAbResults.formatInt(r.totalVotes)), size: 11.5, weight: .regular, color: subColor))
             row.addArrangedSubview(left)
 
             let rightText: String
@@ -679,6 +721,7 @@ final class KavenResultsController: ViewController {
                 rightText = String(format: "A %.0f%%  ·  B %.0f%%", r.shareAPct, r.shareBPct)
             }
             let right = self.makeLabel(rightText, size: 13.0, weight: .semibold, color: textColor)
+            right.textAlignment = KavenAbStrings.isHebrew ? .left : .right
             right.setContentHuggingPriority(.required, for: .horizontal)
             row.addArrangedSubview(right)
 
@@ -709,12 +752,6 @@ final class KavenResultsController: ViewController {
             stack.addArrangedSubview(self.makeLabel(sub, size: 12.0, weight: .semibold, color: Self.colorB))
         }
         return box
-    }
-
-    private func versionDisplayName(_ version: Character) -> String {
-        if version == KavenAbTag.versionA { return "Version A" }
-        if version == KavenAbTag.versionB { return "Version B" }
-        return "Neutral"
     }
 
     fileprivate static func versionColor(_ version: Character) -> UIColor {

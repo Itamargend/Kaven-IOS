@@ -2808,7 +2808,7 @@ final class ComposePollScreenComponent: Component {
                     style: .glass,
                     title: AnyComponent(MultilineTextComponent(
                         text: .plain(NSAttributedString(
-                            string: "Preview versions",
+                            string: KavenAbStrings.previewVersions,
                             font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
                             textColor: theme.list.itemAccentColor
                         )),
