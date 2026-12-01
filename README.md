@@ -1,3 +1,34 @@
+# Kaven — A/B Polls Prototype (iOS)
+
+> **Unofficial prototype.** Kaven is an independent design showcase built on Telegram for iOS 13.2 to demonstrate **A/B polls for channels**. It is not affiliated with Telegram, uses its own app name (**Kaven**) and icon, and keeps Telegram's GPL license intact.
+
+## What this prototype adds
+
+- **Composer (`Versions` switch):** Inside a channel's New Poll screen, switch on **Versions** and pick **Wording**, **Picture**, or **Video**. Add Version B (plus an optional **Neutral** control in Picture or Video mode), add follow-up questions with **+ Add question** (up to 10, revealed one at a time as readers vote), and tap **Preview versions** to test every version before posting. Results stay hidden until close (1 day by default) and channel polls stay anonymous.
+- **Reader experience:** Each reader sees only their assigned version, labeled **Poll with versions**. Picture tests stay blurred under Telegram's spoiler until tapped; video tests require watching the clip to the end in the full-screen viewer before voting unlocks.
+- **Owner Results & Export (`Compare versions`):** Channel owners and admins see **Compare versions** under every versioned poll and in its context menu. The results screen shows a **Compare** tab (winner headline with 95% confidence interval bar, side-by-side answer bars, against-neutral delta, 24-hour votes-over-time graph, country and language breakdowns), per-version tabs (including revealed/watched-before-voting totals), and **CSV**, **Excel (`.xlsx`)**, and **PNG** exports.
+- **Dark mode & Hebrew RTL:** Both light/dark themes and English/Hebrew (RTL) are supported across all new screens and controls.
+
+## How the prototype fakes the server side
+
+Telegram's servers are unchanged, so version splitting and large-scale demo results run on the device:
+
+1. **Client-side split:** Each version (and follow-up question) posts as a regular Telegram poll linked by an 8-byte ASCII tag in the answer option IDs. This app assigns each account deterministically via `SHA-256(userId + ":" + groupId) % versionCount` and hides the other versions. Stock Telegram clients show every version and unblurred pictures.
+2. **Real votes + seeded demo totals:** Votes cast in the channel are real and counted per version by Telegram, and local reveal/watch/vote events are logged on the device. To demonstrate the owner Results screen and exports at realistic channel scale, the large demo totals, confidence intervals, 24-hour curves, country/language breakdowns, and exported rows layer real votes/events onto a deterministic seeded dataset that produces identical numbers on both Android and iOS.
+
+## Building with your own API keys
+
+No Telegram API keys are stored in this repository. To build:
+
+1. Obtain your own `api_id` and `api_hash` at [my.telegram.org](https://my.telegram.org).
+2. Copy `build-system/template_minimal_development_configuration.json` to a gitignored local configuration file (for example `build-system/kaven-local-configuration.json`) and fill in your `api_id`, `api_hash`, Apple `team_id`, and a unique `bundle_id` (`org.<random-hex>.Telegram`).
+3. Follow Telegram's build steps below using your local configuration file (see `KAVEN.md` and `KAVEN-PLAN.md` for simulator build flags).
+4. To test safely against Telegram's test servers, pass `--kaven-test-servers` on the first launch after a fresh install and log in with a test-server account.
+
+For the architecture map and cross-platform notes, see `KAVEN.md`, `KAVEN-PLAN.md`, and `KAVEN-POLL-MAP.md`.
+
+---
+
 # Telegram iOS Source Code Compilation Guide
 
 We welcome all developers to use our API and source code to create applications on our platform.
