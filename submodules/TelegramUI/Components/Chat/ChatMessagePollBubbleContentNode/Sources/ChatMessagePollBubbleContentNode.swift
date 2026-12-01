@@ -2619,14 +2619,19 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
         }
         
         let canAlwaysViewResults = poll.isCreator
-        if !hasSelection || (canAlwaysViewResults && selectedOpaqueIdentifiers.isEmpty) {
+        let canCompareKaven = KavenAbPolls.canCompareResults(item.message)
+        if !hasSelection || ((canAlwaysViewResults || canCompareKaven) && selectedOpaqueIdentifiers.isEmpty) {
             if !Namespaces.Message.allNonRegular.contains(item.message.id.namespace) {
-                switch poll.publicity {
-                case .public:
+                if canCompareKaven {
                     item.controllerInteraction.requestOpenMessagePollResults(item.message.id, pollId)
-                case .anonymous:
-                    self.isPreviewingResults = !self.isPreviewingResults
-                    item.controllerInteraction.requestMessageUpdate(item.message.id, false, nil)
+                } else {
+                    switch poll.publicity {
+                    case .public:
+                        item.controllerInteraction.requestOpenMessagePollResults(item.message.id, pollId)
+                    case .anonymous:
+                        self.isPreviewingResults = !self.isPreviewingResults
+                        item.controllerInteraction.requestMessageUpdate(item.message.id, false, nil)
+                    }
                 }
             }
         } else if !selectedOpaqueIdentifiers.isEmpty {
@@ -2894,7 +2899,9 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
                 let (votersLayout, votersApply) = makeVotersLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: votersString ?? "", font: labelsFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: textConstrainedSize, alignment: .natural, cutout: nil, insets: textInsets))
                                 
                 let viewResultsString: String
-                if let poll, let totalVoters = poll.results.totalVoters {
+                if KavenAbPolls.canCompareResults(message) {
+                    viewResultsString = KavenAbStrings.compareVersions
+                } else if let poll, let totalVoters = poll.results.totalVoters {
                     if case .public = poll.publicity {
                         viewResultsString = item.presentationData.strings.MessagePoll_ViewVotes(compactNumericCountString(Int(totalVoters), decimalSeparator: item.presentationData.dateTimeFormat.decimalSeparator)).string
                     } else {
@@ -3618,7 +3625,8 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
             }
         }
         
-        if !disableAllActions && hasSelection && !hasResults && (!canAlwaysViewResults || hasSelectedOptions) && poll.pollId.namespace == Namespaces.Media.CloudPoll {
+        let canCompareKaven = KavenAbPolls.canCompareResults(item.message)
+        if !disableAllActions && hasSelection && !hasResults && ((!canAlwaysViewResults && !canCompareKaven) || hasSelectedOptions) && poll.pollId.namespace == Namespaces.Media.CloudPoll {
             self.votersNode.isHidden = true
             self.buttonViewResultsTextNode.isHidden = true
             self.buttonSaveTextNode.isHidden = true
@@ -3628,11 +3636,15 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
             self.buttonNode.isUserInteractionEnabled = !isPollActionInProgress
         } else {
             let shouldShowViewResultsButton: Bool
-            switch poll.publicity {
-            case .public:
-                shouldShowViewResultsButton = hasResults || (canAlwaysViewResults && hasAnyVotes)
-            case .anonymous:
-                shouldShowViewResultsButton = canAlwaysViewResults && hasAnyVotes && !hasVoted
+            if canCompareKaven {
+                shouldShowViewResultsButton = true
+            } else {
+                switch poll.publicity {
+                case .public:
+                    shouldShowViewResultsButton = hasResults || (canAlwaysViewResults && hasAnyVotes)
+                case .anonymous:
+                    shouldShowViewResultsButton = canAlwaysViewResults && hasAnyVotes && !hasVoted
+                }
             }
             
             if shouldShowViewResultsButton, !disableAllActions {

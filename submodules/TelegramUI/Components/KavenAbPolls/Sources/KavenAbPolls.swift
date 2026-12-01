@@ -105,6 +105,25 @@ public enum KavenAbPolls {
         return self.isWrongVersion(message, accountPeerId: accountPeerId) || self.isWaitingPreviousQuestion(message, accountPeerId: accountPeerId)
     }
 
+    /// True only for channel owners/admins (or poll creator) on a sent versioned poll. Readers never see results.
+    public static func canCompareResults(_ message: EngineRawMessage) -> Bool {
+        guard let poll = self.poll(of: message), self.tag(of: poll) != nil else {
+            return false
+        }
+        if message.forwardInfo != nil || message.id.namespace != Namespaces.Message.Cloud || message.flags.contains(.Unsent) || message.flags.contains(.Failed) {
+            return false
+        }
+        if poll.isCreator {
+            return true
+        }
+        if let channel = message.peers[message.id.peerId] as? TelegramChannel {
+            if channel.flags.contains(.isCreator) || (channel.adminRights?.rights.contains(.canPostMessages) == true) {
+                return true
+            }
+        }
+        return false
+    }
+
     private static func answeredKey(peerId: EnginePeer.Id, groupId: String, questionIndex: Int, accountPeerId: EnginePeer.Id) -> String {
         return "kaven_ab_polls.\(accountPeerId.toInt64()).answered.\(peerId.toInt64()).\(groupId).\(questionIndex)"
     }
@@ -432,6 +451,7 @@ public enum KavenAbStrings {
     public static let extraQuestionsInfo = "Readers answer one question at a time."
     public static let removeQuestion = "Remove"
     public static let followUpPlaceholder = "Ask a follow-up question"
+    public static let compareVersions = "Compare versions"
 
     public static func questionHeader(_ number: Int) -> String {
         return "QUESTION \(number)"

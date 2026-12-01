@@ -4380,7 +4380,11 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     }
                     for media in message.media {
                         if let poll = media as? TelegramMediaPoll, poll.pollId == pollId {
-                            strongSelf.push(pollResultsController(context: strongSelf.context, messageId: messageId, message: message, poll: poll))
+                            if KavenAbPolls.tag(of: poll) != nil {
+                                strongSelf.push(KavenResultsController(context: strongSelf.context, message: message, poll: poll))
+                            } else {
+                                strongSelf.push(pollResultsController(context: strongSelf.context, messageId: messageId, message: message, poll: poll))
+                            }
                             break
                         }
                     }

@@ -41,6 +41,7 @@ import AdsInfoScreen
 import AdsReportScreen
 import WalletContext
 import WalletSendScreen
+import KavenAbPolls
  
 private struct MessageContextMenuData {
     let starStatus: Bool?
@@ -2015,6 +2016,18 @@ func contextMenuForChatPresentationInterfaceState(chatPresentationInterfaceState
             clearCacheAsDelete = true
         }
         
+        if let firstMessage = messages.first, KavenAbPolls.canCompareResults(firstMessage) {
+            actions.append(.action(ContextMenuActionItem(text: KavenAbStrings.compareVersions, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Statistics"), color: theme.actionSheet.primaryTextColor)
+            }, action: { c, _ in
+                c?.dismiss(completion: {
+                    if let poll = KavenAbPolls.poll(of: firstMessage), let pollId = poll.id {
+                        controllerInteraction.requestOpenMessagePollResults(firstMessage.id, pollId)
+                    }
+                })
+            })))
+        }
+
         if !hasViewStats, messages[0].forwardInfo == nil {
             for media in message.media {
                 if let poll = media as? TelegramMediaPoll, message.id.namespace == Namespaces.Message.Cloud, poll.pollId.namespace == Namespaces.Media.CloudPoll, poll.results.canViewStats {
