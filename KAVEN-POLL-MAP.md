@@ -72,15 +72,23 @@ drift as the code changes; if one has moved, search for the named function. Andr
   SHA-256 + SplitMix64 generator and 95% normal-approximation confidence intervals, and generates CSV, OOXML `.xlsx`
   (`java.util.zip`), and 1080×1350 PNG Compare charts into `files/cache/`. `ui/Components/poll/KavenResultsActivity.java`
   renders the native Compare and per-version tabs and shares exports via `FileProvider` (`Intent.ACTION_SEND`).
+- Localization and RTL: `res/values-iw/strings.xml` and `messenger/kaven/KavenAbHebrew.java` (hooked into
+  `LocaleController.getStringV2`) translate all `KavenPoll…` keys when Hebrew is active, including under Telegram's
+  remote Hebrew langpack. Because Telegram for Android sets `android:supportsRtl="false"`, `KavenModePickerCell`,
+  `KavenPollPreviewSheet`, and `KavenResultsActivity` explicitly mirror horizontal row order, text gravity, and progress
+  bar direction when `LocaleController.isRTL` is true.
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
 ## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
 
 - `KavenAbTag`: the same tag and version pick as Android (checked against the reference values above).
   `KavenAbPolls`: hidden versions, the picture and video locks, reveal and watched state (per account, in
-  `UserDefaults`), and the event log (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings` holds the feature's English
-  words; no keys were added to Telegram's localization files. The module uses TelegramCore's engine types
-  (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only shrinks.
+  `UserDefaults`), and the event log (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings`
+  holds English and Hebrew strings synced with Telegram's active language from `SharedAccountContext.swift`
+  (`KavenAbStrings.setLanguageCode`); `KavenResultsController.swift` and `KavenPollPreviewSheet.swift` apply
+  `.forceRightToLeft` `semanticContentAttribute` to their horizontal stack views and progress bars in Hebrew. The module
+  uses TelegramCore's engine types (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only
+  shrinks.
 - Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings), 3-way Wording/Picture/Video
   `SegmentControlComponent`, version B text field (Wording) or version A/B/neutral media rows with
   `KavenMediaThumbComponent` (gallery-only with media-type check), "+ Add question" follow-up cards

@@ -105,7 +105,9 @@ these polls with versions:
   `ui/Cells/ChatMessagePoll.java` and `PollContentDrawable` (label, blur, badge, refused votes), `ui/PhotoViewer.java`
   (clip progress and end).
 - Delete: `messenger/MessagesController.java` `deleteMessages` → `KavenAbPolls.deleteOtherVersions`.
-- Words: `res/values/strings.xml`, keys `KavenPoll…` (English only).
+- Words: `res/values/strings.xml` (English) and `res/values-iw/strings.xml` + `messenger/kaven/KavenAbHebrew.java`
+  (Hebrew, wired in `messenger/LocaleController.java` so Telegram's remote Hebrew langpack translates every `KavenPoll…`
+  key immediately).
 - Name and icon: `AppName` and `AppNameBeta` in every bundled `strings.xml`, `messenger/LocaleController.java`
   (`getStringV2` keeps those two local), `ui/DialogsActivity.java` (title as text), `res/drawable-v26/kaven_icon_*.xml`,
   `res/mipmap-*/ic_launcher*.png`.
@@ -115,7 +117,8 @@ these polls with versions:
 ### iOS (paths start at `submodules/`)
 
 - `TelegramUI/Components/KavenAbPolls/Sources/KavenAbTag.swift` and `KavenAbPolls.swift` (hiding, locks, reveal and
-  watched state, event log, `KavenAbVideoWatcher`, `deleteMessages`, and `KavenAbStrings`, the feature's English words).
+  watched state, event log, `KavenAbVideoWatcher`, `deleteMessages`, and `KavenAbStrings`, English and Hebrew strings
+  synced with Telegram's active language from `SharedAccountContext.swift`).
 - Composer: `TelegramUI/Components/ComposePollScreen` (Versions switch first under Settings, 3-way Wording/Picture/Video
   `SegmentControlComponent`, version B wording or media rows + optional neutral media row with `KavenMediaThumbComponent`,
   read-only anonymous voting row, default 1-day Limit Duration + Hide Results). Sending:
@@ -151,6 +154,8 @@ these polls with versions:
   numbers matching bit-for-bit across Android and iOS (checked on 2-question wording poll `2Xj1`, video poll, and
   3-version picture poll with Neutral), 95% confidence ranges, votes over time chart, country/language breakdowns,
   and CSV / Excel (.xlsx) / PNG exports via each platform's share sheet.
+- 2026-12-01: light and dark themes, plus full Hebrew RTL translations and mirrored layouts across chat labels, video
+  lock badges, poll composer, version preview sheet, and results screen on both Android and iOS.
 - Not checked yet: a tagged poll read from a second account, real phones.
 
 ### Known limits
@@ -163,7 +168,7 @@ these polls with versions:
   can be missed.
 - A video poll still sending when the Android app closes isn't resent: Telegram's own retry fails on it and the post
   shows an error. Delete it and post again.
-- The feature's words are English only.
+- The feature's words are English and Hebrew (other languages fall back to English).
 
 ## 3. What's left, in order
 
@@ -206,8 +211,17 @@ needs explaining.
   pure-Swift CRC-32 STORE zip writer on iOS), and Results image (`kaven_results_<group>.png`, 1080×1350 Compare card).
   Exports combine deterministic sample rows with this device's real `kaven_ab_events.jsonl` events.
 
-**3.4 Look.** Light and dark, English and Hebrew (right to left), on both apps. Translate the feature's words
-(Android `KavenPoll…` keys, iOS `KavenAbStrings`) and check every new row, badge, note and screen in RTL.
+**3.4 Look.** Done (2026-12-01):
+- Light and dark themes verified across chat, composer, version preview, and Compare versions on both Android and iOS.
+- Full Hebrew translations and RTL mirroring on both apps:
+  - Android: `res/values-iw/strings.xml`, `messenger/kaven/KavenAbHebrew.java` hooked into `LocaleController.getStringV2`
+    (plus built-in Hebrew fallback in `LocaleController`), and manual RTL layout mirroring across `KavenModePickerCell`,
+    `KavenPollPreviewSheet`, and `KavenResultsActivity` (tabs, question chips, legend, right-to-left answer bars,
+    Against neutral, country/language rows, and KPI tiles).
+  - iOS: bilingual EN/HE `KavenAbStrings` synced from `SharedAccountContext.swift` (`setLanguageCode`), thousands
+    grouping in `KavenAbResults.formatInt`, and explicit `.forceRightToLeft` `semanticContentAttribute` on all
+    horizontal `UIStackView`s, progress bars, question chips, and controls in `KavenResultsController.swift` and
+    `KavenPollPreviewSheet.swift`.
 
 **3.5 Reader accounts and the two-phone check.** Needs Itamar.
 - He creates two more test-server accounts, each with its own phone number, in an official Telegram app (`KAVEN.md`,
