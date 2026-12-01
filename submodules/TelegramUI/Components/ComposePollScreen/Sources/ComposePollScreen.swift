@@ -2803,6 +2803,30 @@ final class ComposePollScreenComponent: Component {
                         }
                     ))))
                 }
+                addQuestionItems.append(AnyComponentWithIdentity(id: "previewVersions", component: AnyComponent(ListActionItemComponent(
+                    theme: theme,
+                    style: .glass,
+                    title: AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(
+                            string: "Preview versions",
+                            font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
+                            textColor: theme.list.itemAccentColor
+                        )),
+                        maximumNumberOfLines: 1
+                    )),
+                    verticalAlignment: .middle,
+                    leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
+                        Image(image: self.cachedViewIcon, size: CGSize(width: 28.0, height: 28.0))
+                    )), false),
+                    accessory: .arrow,
+                    action: { [weak self] _ in
+                        guard let self, let controller = self.environment?.controller() as? ComposePollScreen else {
+                            return
+                        }
+                        self.deactivateInput()
+                        controller.previewPressed(mode: self.kavenTestMode.rawValue)
+                    }
+                ))))
                 let addQuestionSize = self.kavenAddQuestionSection.update(
                     transition: transition,
                     component: AnyComponent(ListSectionComponent(
@@ -3913,6 +3937,7 @@ public class ComposePollScreen: ViewControllerComponentContainer, AttachmentCont
     }
     
     private let context: AccountContext
+    private let peer: EnginePeer
     fileprivate let completion: (ComposedPoll) -> Void
     private var isDismissed: Bool = false
     
@@ -3960,6 +3985,7 @@ public class ComposePollScreen: ViewControllerComponentContainer, AttachmentCont
         completion: @escaping (ComposedPoll) -> Void
     ) {
         self.context = context
+        self.peer = peer
         self.completion = completion
         
         self.overNavigationContainer = SparseContainerView()
@@ -4035,6 +4061,33 @@ public class ComposePollScreen: ViewControllerComponentContainer, AttachmentCont
         self.dismiss()
     }
     
+    fileprivate func previewPressed(mode rawMode: Int) {
+        guard let componentView = self.node.hostView.componentView as? ComposePollScreenComponent.View else {
+            return
+        }
+        let validatedInput = componentView.validatedInput()
+        guard case let .ready(poll) = validatedInput else {
+            self.sendPressed()
+            return
+        }
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let previewMode = KavenPollPreviewController.Mode(rawValue: rawMode) ?? .wording
+        let channelTitle = self.peer.compactDisplayTitle
+        let previewController = KavenPollPreviewController(
+            context: self.context,
+            presentationData: presentationData,
+            channelTitle: channelTitle,
+            mode: previewMode,
+            poll: poll,
+            onPost: { [weak self] in
+                guard let self else { return }
+                self.completion(poll)
+                self.dismiss()
+            }
+        )
+        self.present(previewController, in: .window(.root))
+    }
+
     @objc fileprivate func sendPressed() {
         guard let componentView = self.node.hostView.componentView as? ComposePollScreenComponent.View else {
             return
