@@ -65,6 +65,13 @@ drift as the code changes; if one has moved, search for the named function. Andr
   IDs to `KavenAbPolls.deleteOtherVersions`. It reads the local database (same chat and poll group across all questions,
   posted within five minutes) and deletes every version and question with the same "for everyone" choice; those
   deletions don't search again.
+- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the "Compare versions" button under every
+  versioned poll (`ChatMessageCell.INSTANT_BUTTON_TYPE_KAVEN_COMPARE`, `ChatMessagePoll.checkInstantButtonForPoll`)
+  and the "Compare versions" poll context menu item (`ChatActivity.OPTION_KAVEN_COMPARE`). `messenger/kaven/KavenAbResults.java`
+  loads all group versions/questions from `MessagesStorage` plus `kaven_ab_events.jsonl`, runs the deterministic
+  SHA-256 + SplitMix64 generator and 95% normal-approximation confidence intervals, and generates CSV, OOXML `.xlsx`
+  (`java.util.zip`), and 1080×1350 PNG Compare charts into `files/cache/`. `ui/Components/poll/KavenResultsActivity.java`
+  renders the native Compare and per-version tabs and shares exports via `FileProvider` (`Intent.ACTION_SEND`).
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
 ## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
@@ -101,6 +108,13 @@ drift as the code changes; if one has moved, search for the named function. Andr
   `KavenAbPolls.deleteMessages`. It looks up the messages within ±50 IDs of each one deleted (covering up to 10
   questions × 3 versions = 30 messages) through the engine's message data, adds every message with the same poll group
   across all questions, and deletes them all the same way.
+- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the "Compare versions" button under every
+  versioned poll (`ChatMessagePollBubbleContentNode`) and the "Compare versions" item in `ChatInterfaceStateContextMenus`,
+  both routed through `ChatController.requestOpenMessagePollResults` to `TelegramUI/Sources/KavenResultsController.swift`.
+  `TelegramUI/Sources/KavenAbResults.swift` loads ±50 surrounding message IDs for the poll group plus
+  `Documents/kaven_ab_events.jsonl`, runs the exact same SHA-256 + SplitMix64 generator and 95% confidence interval math
+  as Android, and exports CSV, OOXML `.xlsx` (pure-Swift CRC-32 STORE zip writer), and 1080×1350 PNG Compare cards via
+  `UIActivityViewController`.
 - Reveal and watched state on both apps are keyed by chat, poll group and question, not by message ID: a just-posted
   poll keeps a temporary ID until the server confirms it. Both live on the device, so each app (and each phone) asks
   for its own tap or full play.

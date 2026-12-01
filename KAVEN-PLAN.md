@@ -146,6 +146,11 @@ these polls with versions:
 - 2026-12-01: multi-question polls ("+ Add question", up to 10 questions), progressive reveal (Q2 hidden until Q1 is
   voted or closed, then appears right below Q1 on both Android and iOS), "Question 1 of 2" / "Question 2 of 2" labels,
   and full-group delete across all questions (verified with 2-question wording poll IDs 32–35).
+- 2026-12-01: owner-only "Compare versions" button under every versioned poll and in the poll context menu, native
+  results screen with Compare / Version A / Version B / Neutral tabs, multi-question switcher, deterministic seeded
+  numbers matching bit-for-bit across Android and iOS (checked on 2-question wording poll `2Xj1`, video poll, and
+  3-version picture poll with Neutral), 95% confidence ranges, votes over time chart, country/language breakdowns,
+  and CSV / Excel (.xlsx) / PNG exports via each platform's share sheet.
 - Not checked yet: a tagged poll read from a second account, real phones.
 
 ### Known limits
@@ -184,25 +189,22 @@ needs explaining.
   `KavenPollPreviewSheet.swift` on iOS) with Version A/B/Neutral tabs, question chips, interactive picture blur reveal,
   video play-to-end lock preview, and a direct Post button.
 
-**3.3 Results and export** (the largest step; the owner only). The spec is in section 7. A starting proposal:
-- Entry: on a poll with versions, the owner gets "Compare versions" (under the poll, where Telegram shows its own
-  results button, and in the message menu). Readers never see it.
-- A screen with a tab per version and a Compare tab, built from each app's own components so it looks native.
-- Numbers: real per-version counts come from Telegram, since each version is its own poll. The demo's large totals are
-  made up: generate a fixed demo set per poll group (seeded by the group ID, so it's the same on every launch and on
-  both apps). Whether the screen itself marks demo numbers: Itamar decides. The README says so in any case.
-- Headline: "Version B got 9 points more 'Support' than A, range 7 to 11." When the range crosses zero: "Too close to
-  call." The range is a 95% interval with the normal approximation: an answer's share p ± 1.96 × √(p(1 − p)/n), and
-  the gap pB − pA ± 1.96 × √(pA(1 − pA)/nA + pB(1 − pB)/nB). These reproduce the spec's sample rows (4,812 votes at 52%
-  gives 50.6% to 53.4%).
-- Per version: votes, each answer's share with its range, and how many readers revealed or watched before voting.
-  Over time: one line per version. By country and language: made up for the demo. Per question, when there are
-  several. With a neutral version: each version against it.
-- Export through the platform's share sheet: CSV (one row per vote), Excel (.xlsx: the same rows plus a summary sheet
-  per version with ranges) and the results image (the Compare chart as a PNG). For .xlsx, write a small OOXML zip by
-  hand: Android has `java.util.zip`, iOS has `third-party/ZipArchive`.
-- Only each reader's own phone knows when they voted and whether they revealed or watched first. So the export holds
-  the made-up demo rows plus this device's own events, and the README says so. Names never appear for a channel.
+**3.3 Results and export** (owner only). Done (2026-12-01):
+- Entry: "Compare versions" appears under every versioned poll and in the poll context menu only for the channel
+  owner/admins (`KavenAbPolls.canCompareResults`). Readers never see it.
+- Results screen (`KavenResultsActivity.java` on Android, `KavenResultsController.swift` on iOS): clean UI with no
+  demo badge (Itamar decided; explained in README), optional multi-question chips, Compare / Version A / Version B /
+  Neutral tabs, headline with 95% normal-approximation confidence interval bar ("Version B got X points more ... than
+  A, range L to U." or "Too close to call."), side-by-side answer bars with 95% ranges, "Against neutral" card for
+  3-version polls, 24-hour multi-line votes-over-time chart, country & language breakdowns, and per-version revealed /
+  watched-before-voting totals.
+- Numbers: real Telegram vote counts layered onto a deterministic SHA-256 + SplitMix64 seed (`"kaven-demo:<group>:<q>"`)
+  implemented identically in Java and Swift (`KavenAbResults.java` / `KavenAbResults.swift`), verified to produce the
+  exact same totals and intervals on both apps.
+- Exports via each platform's share sheet: CSV (`kaven_poll_<group>.csv`, one row per vote, no names), Excel
+  (`kaven_poll_<group>.xlsx`, OOXML zip with Summary + Votes sheets written via `java.util.zip` on Android and a
+  pure-Swift CRC-32 STORE zip writer on iOS), and Results image (`kaven_results_<group>.png`, 1080×1350 Compare card).
+  Exports combine deterministic sample rows with this device's real `kaven_ab_events.jsonl` events.
 
 **3.4 Look.** Light and dark, English and Hebrew (right to left), on both apps. Translate the feature's words
 (Android `KavenPoll…` keys, iOS `KavenAbStrings`) and check every new row, badge, note and screen in RTL.
