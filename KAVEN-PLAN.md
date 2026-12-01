@@ -13,12 +13,14 @@ needs from it. The spec stays the source of truth for design decisions.
 ## 1. Where things stand
 
 - Phase 1 (set up) passed on 2026-11-22.
-- Phase 2 (build) is about half done. Both apps have the composer and the reader view for a poll with one question:
-  the Versions switch, version B and an optional neutral version, a picture or video per version, one version per
-  reader with a "Poll with versions" label, the picture blur and the play-to-the-end lock, the event log, and deleting
-  every version at once. All of it was checked on Telegram's test servers.
+- Phase 2 (build) is underway. Both apps have the single-question composer and reader view: the Versions switch, the
+  3-way mode picker (Wording, Picture, Video), version B and an optional neutral picture or video, default 24-hour end
+  time with results hidden until close, a read-only anonymous voting note in channels, one version per reader with a
+  "Poll with versions" label, the picture blur and the play-to-the-end lock, the event log, and deleting every version
+  at once. All of it was checked on Telegram's test servers.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
-- The first look started on 2026-11-23 on the iOS simulator. Itamar's notes aren't in yet.
+- Step 3.1 had no first-look notes ("none yet"). Step 3.2 design calls are decided: Wording/Picture/Video picker,
+  progressive reveal for extra questions, channels only, and no votes-per-version cap.
 - Not built yet: extra questions, preview, the results screen, export, the Hebrew and dark-mode pass, the README and
   the package.
 
@@ -43,7 +45,7 @@ lists it (22 commits on Android, 20 on iOS before this file).
 
 ### The test channel
 
-"Kaven Test" holds 23 posts, IDs 1 to 23, all from the owner account. The early ones are setup and tag tests. Then come
+"Kaven Test" holds 31 posts, IDs 1 to 31, all from the owner account. The early ones are setup and tag tests. Then come
 these polls with versions:
 
 - a picture poll with versions A and B (IDs 15 and 16)
@@ -51,6 +53,9 @@ these polls with versions:
 - "Which clip feels calmer", a video poll (IDs 20 and 21). The owner voted Calm.
 - "Which clip feels brighter?", a video poll (IDs 22 and 23). Not voted; the clip still locks the vote for the owner
   on both apps, which makes it a handy test.
+- "Which shape feels warmer?", a picture poll from Android (IDs 28 and 29), auto-closed after 24 hours with hidden
+  results.
+- "Should the park stay open later?", a wording poll from iOS (IDs 30 and 31), 24-hour end time with hidden results.
 
 ## 2. What's built
 
@@ -63,10 +68,12 @@ these polls with versions:
   Both apps match the reference values in `KAVEN-POLL-MAP.md`, and one account gets the same version on both apps
   (checked).
 - The owner sees one version too. After posting, a note says "Posted 2 versions. This account sees version A."
-- Composer: the Versions switch shows in channels only. Version B and the neutral version each take new wording, a
-  picture or a video. A version left without words reuses version A's question. The neutral version is optional. Up to
-  12 answers. Channel polls are anonymous and don't let readers add answers. Every poll setting (end time, hidden
-  results, subscribers only, countries, multiple answers, quiz) is copied to every version.
+- Composer: the Versions switch shows in channels only. Switching it on defaults Limit Duration to 24 hours with Hide
+  Results enabled, and adds a read-only Anonymous voting note (channel polls are always anonymous). A 3-way picker
+  chooses what changes: Wording (version B text only, no question media), Picture (version A, version B, and optional
+  neutral picture from the gallery), or Video (version A, version B, and optional neutral clip from the gallery). Wrong
+  media types are refused on pick. Up to 12 answers; answer media and reader-added answers stay off. Every poll setting
+  (end time, hidden results, subscribers only, countries, multiple answers, quiz) is copied to every version.
 - Reader: the other versions are hidden in the chat. The chat list previews "Poll with versions", and the same label
   sits under the question.
 - Picture lock: the picture stays blurred under Telegram's own spoiler with "Tap to see the picture". A vote before
@@ -85,8 +92,9 @@ these polls with versions:
 
 - `messenger/kaven/KavenAbTag.java` (tag and version pick) and `messenger/kaven/KavenAbPolls.java` (hiding, locks,
   reveal and watched state, event log, deleting the other versions).
-- Composer: `ui/Components/ChatAttachAlertPollLayout.java` (Versions switch, version B and neutral rows, media indices
-  -20 and -21, one poll per version via `kavenCopyForVersion`).
+- Composer: `ui/Components/ChatAttachAlertPollLayout.java` (Versions switch, 3-way Wording/Picture/Video picker,
+  version B wording or picture/video rows + optional neutral row using media indices -20 and -21, read-only anonymous
+  voting note, default 24-hour Limit Duration + Hide Results, one poll per version via `kavenCopyForVersion`).
 - Sending: `messenger/SendMessagesHelper.java`, including a fix for stock 13.2.2, which couldn't send a poll with a
   video (`// Kaven` next to `newMsg.media = pollSendParams.poll`).
 - Reader: `ui/ChatActivity.java` (hiding, linking the viewer to the poll), `ui/Cells/DialogCell.java` (preview),
@@ -104,8 +112,10 @@ these polls with versions:
 
 - `TelegramUI/Components/KavenAbPolls/Sources/KavenAbTag.swift` and `KavenAbPolls.swift` (hiding, locks, reveal and
   watched state, event log, `KavenAbVideoWatcher`, `deleteMessages`, and `KavenAbStrings`, the feature's English words).
-- Composer: `TelegramUI/Components/ComposePollScreen` (Versions switch first under Settings, a Versions section with
-  version B and neutral, each with a picture or video). Sending: `TelegramUI/Sources/ChatControllerOpenAttachmentMenu.swift`.
+- Composer: `TelegramUI/Components/ComposePollScreen` (Versions switch first under Settings, 3-way Wording/Picture/Video
+  `SegmentControlComponent`, version B wording or media rows + optional neutral media row with `KavenMediaThumbComponent`,
+  read-only anonymous voting row, default 1-day Limit Duration + Hide Results). Sending:
+  `TelegramUI/Sources/ChatControllerOpenAttachmentMenu.swift`.
 - Reader: `TelegramUI/Sources/ChatHistoryEntriesForView.swift` (hiding), `ChatListItemStrings` (preview), the poll
   bubble (label), `ChatMessageInteractiveMediaNode` (spoiler, badge), `TelegramUI/Sources/ChatController.swift`
   (`requestSelectMessagePollOptions` refuses votes and logs them), `ChatControllerLoadDisplayNode` (retracted votes,
@@ -126,7 +136,10 @@ these polls with versions:
 - 2026-11-23: video versions on both apps: post, lock, full play, unlock, vote, event log.
 - 2026-11-23: deleting a poll from either app deletes every version; the other app saw the deletions.
 - 2026-11-23: the name and icon on both home screens, and "Kaven" as the Android chat list title.
-- Not checked yet: a tagged poll read from a second account, hidden results on every version, real phones.
+- 2026-12-01: Wording/Picture/Video mode picker, read-only anonymous voting note, and default 24-hour hidden results on
+  both apps (verified `hide_results_until_close`, `close_period`, `close_date` and `public_voters=false` on both
+  versions of Android picture poll IDs 28–29 and iOS wording poll IDs 30–31).
+- Not checked yet: a tagged poll read from a second account, real phones.
 
 ### Known limits
 
@@ -151,26 +164,19 @@ don't pick one.
 Gate "Works": the demo script (section 7) runs on both phones, start to end, without a crash and without a step that
 needs explaining.
 
-**3.1 First-look fixes.** Itamar tries the composer and the reader view, first on the simulator and emulator, later on
-his phones, and lists what feels off. Fix each item in both apps. If his notes aren't in the conversation, ask for them.
+**3.1 First-look fixes.** Done (2026-12-01): Itamar had no first-look notes yet.
 
 **3.2 The rest of the composer.**
-- "+ Add question": several questions in one poll, up to 10 (the tag's question digit runs 0 to 9). Each question in
-  each version posts as its own poll, in order, with its question number in the tag. Delete must then take every
+- Done (2026-12-01): 3-way mode picker (Wording | Picture | Video), results hidden until close on by default with a
+  24-hour end time when Versions turns on (checked on the server for both versions), read-only anonymous voting note
+  (Itamar decided: channels only), and no votes-per-version cap (Itamar decided: skip it).
+- Left: "+ Add question": several questions in one poll, up to 10 (the tag's question digit runs 0 to 9). Each question
+  in each version posts as its own poll, in order, with its question number in the tag. Delete must then take every
   question of the group, not only the matching one, and the search window has to grow: up to 10 questions × 3
-  versions is 30 messages (Android searches five minutes, iOS eight IDs).
-- Readers answer the questions "one card at a time, and each answer counts on its own" (spec). How the chat shows
-  several questions is a design call: Itamar decides. Propose one way first, for example showing the next question
-  once the one before is answered.
-- Results hidden until the poll closes: on by default when Versions is on (spec: "so early votes don't sway later
-  ones"). Check on the server that every version carries it.
-- Who sees voters: channel polls are always anonymous, and Versions only shows in channels, so in a channel this is a
-  line that says so. Whether A/B polls also come to groups, where voters can be shown: Itamar decides.
-- Limits: the end time, subscribers only and countries already exist and copy to every version. "Votes per version"
-  (a cap) has no server support: Itamar decides whether to skip it or fake it.
-- "Preview each version, then post": a look at A, B and the neutral version, with blur and lock, before posting.
-- The spec's first composer step is "choose what changes: the wording, the picture or the video". Today version B's
-  line takes any mix. Raise it with Itamar; don't change it on your own.
+  versions is 30 messages (Android searches five minutes, iOS needs at least ±50 IDs).
+- Left: progressive reveal for multi-question polls (Itamar decided): show question 1 first, reveal question 2 right
+  below it once question 1 is answered, and reveal all questions once closed.
+- Left: "Preview each version, then post": a look at A, B and the neutral version, with blur and lock, before posting.
 
 **3.3 Results and export** (the largest step; the owner only). The spec is in section 7. A starting proposal:
 - Entry: on a poll with versions, the owner gets "Compare versions" (under the poll, where Telegram shows its own

@@ -38,9 +38,10 @@ drift as the code changes; if one has moved, search for the named function. Andr
 - `KavenAbTag`: the tag (encode, decode, version pick). `KavenAbPolls`: hidden versions, the picture and video locks,
   reveal and watched state (per account, in shared preferences), and the event log (`files/kaven_ab_events.jsonl`, one
   JSON line per reveal, watched clip, vote or retracted vote, with group, question, version and answer).
-- Composer (`ChatAttachAlertPollLayout`): the Versions switch, version B and neutral questions, a picture or video per
-  version (version A's is the question media, B's and N's use media indices -20 and -21, each version sent with its own
-  media pack). A version left without words reuses version A's question.
+- Composer (`ChatAttachAlertPollLayout`): the Versions switch, 3-way Wording/Picture/Video mode picker
+  (`KavenModePickerCell`), version B text field (Wording) or version A/B/neutral media rows (`KavenMediaRowCell`, media
+  indices -2, -20, -21, gallery-only with media-type check), read-only Anonymous voting row (`KavenAnonInfoCell`), and
+  default 24-hour Limit Duration + Hide Results. Each version is sent with its own media pack.
 - Reader: `ChatActivity` hides other versions, `DialogCell` shows "Poll with versions", `ChatMessagePoll` shows the
   label, blurs the picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
   `SendMessagesHelper.sendVote` logs every vote.
@@ -67,10 +68,11 @@ drift as the code changes; if one has moved, search for the named function. Andr
   `UserDefaults`), and the event log (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings` holds the feature's English
   words; no keys were added to Telegram's localization files. The module uses TelegramCore's engine types
   (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only shrinks.
-- Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings) and a Versions section under
-  Settings with version B and the neutral version, each with a picture or video from the gallery. `ComposedPoll.kavenVersions`
-  carries B and N; `ChatControllerOpenAttachmentMenu` sends one message per version and says which version this
-  account sees.
+- Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings), 3-way Wording/Picture/Video
+  `SegmentControlComponent`, version B text field (Wording) or version A/B/neutral media rows with
+  `KavenMediaThumbComponent` (gallery-only with media-type check), read-only Anonymous voting row, and default 1-day
+  Limit Duration + Hide Results. `ComposedPoll.kavenVersions` carries B and N; `ChatControllerOpenAttachmentMenu` sends
+  one message per version and says which version this account sees.
 - Reader: `ChatHistoryEntriesForView` hides other versions, `ChatListItemStrings` previews "Poll with versions", the
   poll bubble shows the label, `ChatMessageInteractiveMediaNode` covers the picture with Telegram's own spoiler (blur
   and dust) plus "Tap to see the picture", and `ChatController`'s `requestSelectMessagePollOptions` refuses votes until
