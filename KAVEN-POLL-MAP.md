@@ -40,11 +40,15 @@ drift as the code changes; if one has moved, search for the named function. Andr
   JSON line per reveal, watched clip, vote or retracted vote, with group, question, version and answer).
 - Composer (`ChatAttachAlertPollLayout`): the Versions switch, 3-way Wording/Picture/Video mode picker
   (`KavenModePickerCell`), version B text field (Wording) or version A/B/neutral media rows (`KavenMediaRowCell`, media
-  indices -2, -20, -21, gallery-only with media-type check), read-only Anonymous voting row (`KavenAnonInfoCell`), and
-  default 24-hour Limit Duration + Hide Results. Each version is sent with its own media pack.
-- Reader: `ChatActivity` hides other versions, `DialogCell` shows "Poll with versions", `ChatMessagePoll` shows the
-  label, blurs the picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
-  `SendMessagesHelper.sendVote` logs every vote.
+  indices -2, -20, -21, gallery-only with media-type check), "+ Add question" follow-up cards (`KavenExtraHeaderCell`,
+  `KavenExtraEditCell`, up to 10 total questions), read-only Anonymous voting row, and default 24-hour Limit Duration +
+  Hide Results. Each question and version posts in order (`q = 0..Q-1`, A/B/N) with its own media pack.
+- Reader: `ChatActivity` scans loaded/new batches (`KavenAbPolls.observeMessages`), hides wrong versions and unrevealed
+  follow-up questions (stashing this account's pending follow-up questions in `kavenDeferredQuestions` and revealing
+  them immediately when `NotificationCenter.kavenAbPollsDidChange` or `didUpdatePollResults` fires), `DialogCell` shows
+  "Poll with versions", `ChatMessagePoll` shows the label (plus "Question X of Y" when multi-question), blurs the
+  picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
+  `SendMessagesHelper.sendVote` logs every vote and marks the question answered.
 - Video versions: the clip's badge reads "0:05 · Watch to the end to vote" (`PollContentDrawable.setKavenVideoLocked`),
   and votes are refused until the clip has played to the end in the full-screen viewer. `ChatActivity` links the
   viewer's copy of the message to the poll (`KavenAbPolls.trackVideo`); `PhotoViewer` reports progress and the end
@@ -56,9 +60,9 @@ drift as the code changes; if one has moved, search for the named function. Andr
   next to `newMsg.media = pollSendParams.poll`). A video poll still sending when the app closes isn't resent: Telegram's
   retry fails on it, and the post shows an error.
 - Deleting every version: `MessagesController.deleteMessages`, which every delete in the app goes through, hands the
-  IDs to `KavenAbPolls.deleteOtherVersions`. It reads the local database (same chat, poll group and question, posted
-  within five minutes) and deletes the other versions with the same "for everyone" choice; those deletions don't
-  search again.
+  IDs to `KavenAbPolls.deleteOtherVersions`. It reads the local database (same chat and poll group across all questions,
+  posted within five minutes) and deletes every version and question with the same "for everyone" choice; those
+  deletions don't search again.
 - Stock clients show every version and the picture unblurred: poll media ignores the spoiler flag.
 
 ## Built on iOS so far (`TelegramUI/Components/KavenAbPolls`)
@@ -70,14 +74,18 @@ drift as the code changes; if one has moved, search for the named function. Andr
   (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only shrinks.
 - Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings), 3-way Wording/Picture/Video
   `SegmentControlComponent`, version B text field (Wording) or version A/B/neutral media rows with
-  `KavenMediaThumbComponent` (gallery-only with media-type check), read-only Anonymous voting row, and default 1-day
-  Limit Duration + Hide Results. `ComposedPoll.kavenVersions` carries B and N; `ChatControllerOpenAttachmentMenu` sends
-  one message per version and says which version this account sees.
-- Reader: `ChatHistoryEntriesForView` hides other versions, `ChatListItemStrings` previews "Poll with versions", the
-  poll bubble shows the label, `ChatMessageInteractiveMediaNode` covers the picture with Telegram's own spoiler (blur
-  and dust) plus "Tap to see the picture", and `ChatController`'s `requestSelectMessagePollOptions` refuses votes until
-  the tap and logs every vote. Retract Vote takes another path (`requestUnvoteInMessage` in
-  `ChatControllerLoadDisplayNode`), which logs the retracted vote.
+  `KavenMediaThumbComponent` (gallery-only with media-type check), "+ Add question" follow-up cards
+  (`KavenExtraHeaderComponent`, up to 10 total questions), read-only Anonymous voting row, and default 1-day Limit
+  Duration + Hide Results. `ComposedPoll.kavenVersions` carries B, N, and all follow-up questions in order;
+  `ChatControllerOpenAttachmentMenu` sends them in one call and reports how many questions/versions were posted and
+  which version this account sees.
+- Reader: `ChatHistoryEntriesForView` scans the history batch (`KavenAbPolls.observeHistory`) and hides wrong versions
+  and unrevealed follow-up questions; `ChatHistoryListNode.bumpKavenRevision()` re-runs filtering immediately when
+  `KavenAbPolls.didChangeNotification` fires on vote. `ChatListItemStrings` previews "Poll with versions", the poll
+  bubble shows the label (plus "Question X of Y" when multi-question), `ChatMessageInteractiveMediaNode` covers the
+  picture with Telegram's own spoiler (blur and dust) plus "Tap to see the picture", and `ChatController`'s
+  `requestSelectMessagePollOptions` refuses votes until the tap and logs every vote. Retract Vote takes another path
+  (`requestUnvoteInMessage` in `ChatControllerLoadDisplayNode`), which logs the retracted vote.
 - Video versions: `ChatMessageInteractiveMediaNode` adds "Watch to the end to vote" to the clip's badge,
   `ChatMessageMediaBubbleContentNode` turns off inline autoplay while the clip locks the vote, and `ChatController`
   refuses votes until the clip has played to the end in the full-screen gallery. `UniversalVideoGalleryItem` samples
@@ -87,9 +95,9 @@ drift as the code changes; if one has moved, search for the named function. Andr
   measured its label 160 points wide but sized the badge for 240, which cut the hint short; both are 240 now.
 - Deleting every version: the chat's deletes (`beginDeleteMessagesWithUndo` in `ChatControllerAdminBanUsers`, and
   Delete on a failed or still-sending message in `ChatController` and `ChatControllerLoadDisplayNode`) go through
-  `KavenAbPolls.deleteMessages`. It looks up the messages within eight IDs of each one deleted (versions are sent
-  together, so they sit side by side) through the engine's message data, adds those with the same poll group and
-  question, and deletes them all the same way.
+  `KavenAbPolls.deleteMessages`. It looks up the messages within ±50 IDs of each one deleted (covering up to 10
+  questions × 3 versions = 30 messages) through the engine's message data, adds every message with the same poll group
+  across all questions, and deletes them all the same way.
 - Reveal and watched state on both apps are keyed by chat, poll group and question, not by message ID: a just-posted
   poll keeps a temporary ID until the server confirms it. Both live on the device, so each app (and each phone) asks
   for its own tap or full play.

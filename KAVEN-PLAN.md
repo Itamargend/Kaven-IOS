@@ -13,15 +13,17 @@ needs from it. The spec stays the source of truth for design decisions.
 ## 1. Where things stand
 
 - Phase 1 (set up) passed on 2026-11-22.
-- Phase 2 (build) is underway. Both apps have the single-question composer and reader view: the Versions switch, the
-  3-way mode picker (Wording, Picture, Video), version B and an optional neutral picture or video, default 24-hour end
-  time with results hidden until close, a read-only anonymous voting note in channels, one version per reader with a
-  "Poll with versions" label, the picture blur and the play-to-the-end lock, the event log, and deleting every version
-  at once. All of it was checked on Telegram's test servers.
+- Phase 2 (build) is underway. Both apps have the composer and reader view for single- and multi-question A/B polls:
+  the Versions switch, the 3-way mode picker (Wording, Picture, Video), version B and an optional neutral picture or
+  video, "+ Add question" (up to 10 questions) with progressive reveal as readers vote, default 24-hour end time with
+  results hidden until close, a read-only anonymous voting note in channels, one version per reader with a
+  "Poll with versions" label (and "Question X of Y" when multi-question), the picture blur and the play-to-the-end lock,
+  the event log, and deleting every version and question of a group at once. All of it was checked on Telegram's test
+  servers.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
 - Step 3.1 had no first-look notes ("none yet"). Step 3.2 design calls are decided: Wording/Picture/Video picker,
   progressive reveal for extra questions, channels only, and no votes-per-version cap.
-- Not built yet: extra questions, preview, the results screen, export, the Hebrew and dark-mode pass, the README and
+- Not built yet: preview before posting, the results screen, export, the Hebrew and dark-mode pass, the README and
   the package.
 
 ### Repos
@@ -45,7 +47,7 @@ lists it (22 commits on Android, 20 on iOS before this file).
 
 ### The test channel
 
-"Kaven Test" holds 31 posts, IDs 1 to 31, all from the owner account. The early ones are setup and tag tests. Then come
+"Kaven Test" holds 35 posts, IDs 1 to 35, all from the owner account. The early ones are setup and tag tests. Then come
 these polls with versions:
 
 - a picture poll with versions A and B (IDs 15 and 16)
@@ -56,6 +58,8 @@ these polls with versions:
 - "Which shape feels warmer?", a picture poll from Android (IDs 28 and 29), auto-closed after 24 hours with hidden
   results.
 - "Should the park stay open later?", a wording poll from iOS (IDs 30 and 31), 24-hour end time with hidden results.
+- "Should buses run all night?" + follow-up "Would you ride a night bus?", a 2-question wording poll from Android
+  (IDs 32 to 35, group `2Xj1`). The owner voted Yes on question 1, revealing question 2 on both Android and iOS.
 
 ## 2. What's built
 
@@ -139,6 +143,9 @@ these polls with versions:
 - 2026-12-01: Wording/Picture/Video mode picker, read-only anonymous voting note, and default 24-hour hidden results on
   both apps (verified `hide_results_until_close`, `close_period`, `close_date` and `public_voters=false` on both
   versions of Android picture poll IDs 28–29 and iOS wording poll IDs 30–31).
+- 2026-12-01: multi-question polls ("+ Add question", up to 10 questions), progressive reveal (Q2 hidden until Q1 is
+  voted or closed, then appears right below Q1 on both Android and iOS), "Question 1 of 2" / "Question 2 of 2" labels,
+  and full-group delete across all questions (verified with 2-question wording poll IDs 32–35).
 - Not checked yet: a tagged poll read from a second account, real phones.
 
 ### Known limits
@@ -170,12 +177,9 @@ needs explaining.
 - Done (2026-12-01): 3-way mode picker (Wording | Picture | Video), results hidden until close on by default with a
   24-hour end time when Versions turns on (checked on the server for both versions), read-only anonymous voting note
   (Itamar decided: channels only), and no votes-per-version cap (Itamar decided: skip it).
-- Left: "+ Add question": several questions in one poll, up to 10 (the tag's question digit runs 0 to 9). Each question
-  in each version posts as its own poll, in order, with its question number in the tag. Delete must then take every
-  question of the group, not only the matching one, and the search window has to grow: up to 10 questions × 3
-  versions is 30 messages (Android searches five minutes, iOS needs at least ±50 IDs).
-- Left: progressive reveal for multi-question polls (Itamar decided): show question 1 first, reveal question 2 right
-  below it once question 1 is answered, and reveal all questions once closed.
+- Done (2026-12-01): "+ Add question" (up to 10 questions total, `questionIndex` 0–9), progressive reveal as readers
+  vote (Itamar decided), "Question X of Y" subtitles, and full-group delete across all questions of a group (Android
+  ±5 minutes, iOS ±50 message IDs).
 - Left: "Preview each version, then post": a look at A, B and the neutral version, with blur and lock, before posting.
 
 **3.3 Results and export** (the largest step; the owner only). The spec is in section 7. A starting proposal:
