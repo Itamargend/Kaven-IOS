@@ -2852,12 +2852,19 @@ public class ChatMessagePollBubbleContentNode: ChatMessageBubbleContentNode {
                 } else {
                     typeText = item.presentationData.strings.MessagePoll_LabelAnonymous
                 }
-                // Kaven: readers are told the poll has versions (see KAVEN.md).
-                if let poll = poll, KavenAbPolls.tag(of: poll) != nil {
+                // Kaven: readers are told the poll has versions (see KAVEN.md), plus question number when multi-question.
+                if let poll = poll, let kavenTag = KavenAbPolls.tag(of: poll) {
+                    var kavenLabel = KavenAbStrings.pollWithVersions
+                    let qCount = KavenAbPolls.questionCount(peerId: message.id.peerId, groupId: kavenTag.groupId, accountPeerId: item.context.account.peerId, minCount: kavenTag.questionIndex + 1)
+                    if qCount > 1 {
+                        kavenLabel = "\(kavenLabel) · \(KavenAbStrings.questionOf(kavenTag.questionIndex + 1, total: qCount))"
+                    } else if kavenTag.questionIndex > 0 {
+                        kavenLabel = "\(kavenLabel) · \(KavenAbStrings.questionNum(kavenTag.questionIndex + 1))"
+                    }
                     if isPollEffectivelyClosed(message: EngineMessage(message), poll: poll) {
-                        typeText = typeText + " · " + KavenAbStrings.pollWithVersions
+                        typeText = typeText + " · " + kavenLabel
                     } else {
-                        typeText = KavenAbStrings.pollWithVersions
+                        typeText = kavenLabel
                     }
                 }
                 let (typeLayout, typeApply) = makeTypeLayout(TextNodeLayoutArguments(attributedString: NSAttributedString(string: typeText, font: labelsFont, textColor: messageTheme.secondaryTextColor), backgroundColor: nil, maximumNumberOfLines: 0, truncationType: .end, constrainedSize: textConstrainedSize, alignment: .natural, cutout: nil, insets: UIEdgeInsets()))

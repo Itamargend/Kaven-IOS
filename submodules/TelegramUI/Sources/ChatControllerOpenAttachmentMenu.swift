@@ -2505,9 +2505,15 @@ extension ChatControllerImpl {
 
                     if polls.count > 1, let tag = poll.options.lazy.compactMap({ KavenAbTag.decode($0.opaqueIdentifier) }).first {
                         let seenVersion = tag.version(forUserId: KavenAbPolls.userId(self.context.account.peerId))
+                        let postedText: String
+                        if poll.kavenQuestionCount > 1 {
+                            postedText = KavenAbStrings.postedMulti(questionCount: poll.kavenQuestionCount, versionCount: poll.kavenVersionCount, seenVersion: seenVersion)
+                        } else {
+                            postedText = KavenAbStrings.posted(versionCount: poll.kavenVersionCount, seenVersion: seenVersion)
+                        }
                         self.present(UndoOverlayController(
                             presentationData: self.presentationData,
-                            content: .info(title: nil, text: KavenAbStrings.posted(versionCount: polls.count, seenVersion: seenVersion), timeout: nil, customUndoText: nil),
+                            content: .info(title: nil, text: postedText, timeout: nil, customUndoText: nil),
                             elevatedLayout: false,
                             action: { _ in return false }
                         ), in: .window(.root))

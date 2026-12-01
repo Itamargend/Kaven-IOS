@@ -169,6 +169,9 @@ func chatHistoryEntriesForView(
         }
     }
     
+    // Kaven: scan the loaded history first so multi-question counts and already-voted/closed questions are known before hiding.
+    KavenAbPolls.observeHistory(view.entries.map { $0.message }, accountPeerId: context.account.peerId)
+
     var count = 0
     loop: for entry in view.entries {
         var message = entry.message.withAppliedEphemeralReplacementMessage()

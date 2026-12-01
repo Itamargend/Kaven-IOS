@@ -28,9 +28,54 @@ public enum KavenAbPolls {
         return accountPeerId.id._internalGetInt64Value()
     }
 
-    /// True when this message is a version of a poll that this account doesn't see. A version that failed to send stays
-    /// visible, so its sender can retry or delete it.
-    public static func isHiddenVersion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+    private static let cacheLock = NSLock()
+    private static var knownQuestionCounts: [String: Int] = [:]
+
+    /// Scans a batch of chat messages before hiding so we know how many questions each poll group has
+    /// ("Question 1 of 3") and which questions this account has already answered or seen closed.
+    public static func observeHistory(_ messages: [EngineRawMessage], accountPeerId: EnginePeer.Id) {
+        for message in messages {
+            self.observeMessage(message, accountPeerId: accountPeerId)
+        }
+    }
+
+    public static func observeMessage(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) {
+        guard let poll = self.poll(of: message), let tag = self.tag(of: poll) else {
+            return
+        }
+        let countKey = self.questionCountKey(peerId: message.id.peerId, groupId: tag.groupId, accountPeerId: accountPeerId)
+        let candidateCount = tag.questionIndex + 1
+        self.cacheLock.lock()
+        let prev = self.knownQuestionCounts[countKey]
+        let stored = prev ?? max(1, UserDefaults.standard.integer(forKey: countKey))
+        if candidateCount > stored {
+            self.knownQuestionCounts[countKey] = candidateCount
+            UserDefaults.standard.set(candidateCount, forKey: countKey)
+        } else if prev == nil {
+            self.knownQuestionCounts[countKey] = stored
+        }
+        self.cacheLock.unlock()
+
+        let isVoted = poll.results.voters?.contains(where: { $0.selected }) ?? false
+        if !self.isWrongVersion(message, accountPeerId: accountPeerId) && (isVoted || poll.isClosed) {
+            self.markAnsweredQuiet(peerId: message.id.peerId, groupId: tag.groupId, questionIndex: tag.questionIndex, accountPeerId: accountPeerId)
+        }
+    }
+
+    public static func questionCount(peerId: EnginePeer.Id, groupId: String, accountPeerId: EnginePeer.Id, minCount: Int = 1) -> Int {
+        let countKey = self.questionCountKey(peerId: peerId, groupId: groupId, accountPeerId: accountPeerId)
+        self.cacheLock.lock()
+        defer { self.cacheLock.unlock() }
+        if let cached = self.knownQuestionCounts[countKey] {
+            return max(cached, minCount)
+        }
+        let stored = max(minCount, UserDefaults.standard.integer(forKey: countKey))
+        self.knownQuestionCounts[countKey] = stored
+        return stored
+    }
+
+    /// True when this message is a version of a poll that this account doesn't see.
+    public static func isWrongVersion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
         guard let tag = self.tag(of: message) else {
             return false
         }
@@ -38,6 +83,56 @@ public enum KavenAbPolls {
             return false
         }
         return tag.version(forUserId: self.userId(accountPeerId)) != tag.version
+    }
+
+    /// True when this is a follow-up question waiting for the reader to answer the question before it.
+    public static func isWaitingPreviousQuestion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        guard let poll = self.poll(of: message), let tag = self.tag(of: poll) else {
+            return false
+        }
+        if message.flags.contains(.Failed) || tag.questionIndex <= 0 {
+            return false
+        }
+        if poll.isClosed || (poll.results.voters?.contains(where: { $0.selected }) ?? false) {
+            return false
+        }
+        return !self.isAnswered(peerId: message.id.peerId, groupId: tag.groupId, questionIndex: tag.questionIndex - 1, accountPeerId: accountPeerId)
+    }
+
+    /// True when this message should stay hidden from this account: either another version of the poll, or a follow-up
+    /// question waiting for the previous question to be answered. A version that failed to send stays visible.
+    public static func isHiddenVersion(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) -> Bool {
+        return self.isWrongVersion(message, accountPeerId: accountPeerId) || self.isWaitingPreviousQuestion(message, accountPeerId: accountPeerId)
+    }
+
+    private static func answeredKey(peerId: EnginePeer.Id, groupId: String, questionIndex: Int, accountPeerId: EnginePeer.Id) -> String {
+        return "kaven_ab_polls.\(accountPeerId.toInt64()).answered.\(peerId.toInt64()).\(groupId).\(questionIndex)"
+    }
+
+    private static func questionCountKey(peerId: EnginePeer.Id, groupId: String, accountPeerId: EnginePeer.Id) -> String {
+        return "kaven_ab_polls.\(accountPeerId.toInt64()).qcount.\(peerId.toInt64()).\(groupId)"
+    }
+
+    public static func isAnswered(peerId: EnginePeer.Id, groupId: String, questionIndex: Int, accountPeerId: EnginePeer.Id) -> Bool {
+        return UserDefaults.standard.object(forKey: self.answeredKey(peerId: peerId, groupId: groupId, questionIndex: questionIndex, accountPeerId: accountPeerId)) != nil
+    }
+
+    private static func markAnsweredQuiet(peerId: EnginePeer.Id, groupId: String, questionIndex: Int, accountPeerId: EnginePeer.Id) {
+        let key = self.answeredKey(peerId: peerId, groupId: groupId, questionIndex: questionIndex, accountPeerId: accountPeerId)
+        if UserDefaults.standard.object(forKey: key) == nil {
+            UserDefaults.standard.set(NSNumber(value: self.nowMilliseconds()), forKey: key)
+        }
+    }
+
+    public static func markAnswered(_ message: EngineRawMessage, accountPeerId: EnginePeer.Id) {
+        guard let tag = self.tag(of: message) else {
+            return
+        }
+        self.markAnsweredQuiet(peerId: message.id.peerId, groupId: tag.groupId, questionIndex: tag.questionIndex, accountPeerId: accountPeerId)
+        let messageId = message.id
+        DispatchQueue.main.async {
+            NotificationCenter.default.post(name: self.didChangeNotification, object: nil, userInfo: ["messageId": messageId, "reveal": true])
+        }
     }
 
     // MARK: Deleting every version
@@ -51,19 +146,19 @@ public enum KavenAbPolls {
         }).startStandalone()
     }
 
-    /// The messages plus the other versions of any poll with versions among them: same chat, poll group and question.
-    /// A poll's versions are sent together, so the others sit within a few message IDs of it.
+    /// The messages plus every other version and question of any poll with versions among them: same chat and poll group.
+    /// Up to 10 questions × 3 versions = 30 messages are sent together, so search ±50 IDs around each deleted message.
     public static func withOtherVersions(engine: TelegramEngine, messageIds: [EngineMessage.Id]) -> Signal<[EngineMessage.Id], NoError> {
         return engine.data.get(EngineDataMap(messageIds.map(TelegramEngine.EngineData.Item.Messages.Message.init(id:))))
         |> mapToSignal { originals -> Signal<[EngineMessage.Id], NoError> in
-            var polls: [(peerId: EnginePeer.Id, groupId: String, questionIndex: Int)] = []
+            var polls: [(peerId: EnginePeer.Id, groupId: String)] = []
             var candidates: [EngineMessage.Id] = []
             for id in messageIds {
                 guard let message = originals[id] ?? nil, let tag = self.tag(of: message._asMessage()) else {
                     continue
                 }
-                polls.append((id.peerId, tag.groupId, tag.questionIndex))
-                for delta: Int32 in -8 ... 8 where delta != 0 {
+                polls.append((id.peerId, tag.groupId))
+                for delta: Int32 in -50 ... 50 where delta != 0 {
                     let candidate = EngineMessage.Id(peerId: id.peerId, namespace: id.namespace, id: id.id &+ delta)
                     if !messageIds.contains(candidate) && !candidates.contains(candidate) {
                         candidates.append(candidate)
@@ -80,7 +175,7 @@ public enum KavenAbPolls {
                     guard let message = found[candidate] ?? nil, let tag = self.tag(of: message._asMessage()) else {
                         continue
                     }
-                    if polls.contains(where: { $0.peerId == candidate.peerId && $0.groupId == tag.groupId && $0.questionIndex == tag.questionIndex }) {
+                    if polls.contains(where: { $0.peerId == candidate.peerId && $0.groupId == tag.groupId }) {
                         result.append(candidate)
                     }
                 }
@@ -211,6 +306,7 @@ public enum KavenAbPolls {
             let answerTag = KavenAbTag.decode(identifier)
             self.logEvent(type: "vote", message: message, accountPeerId: accountPeerId, tag: tag, answerIndex: answerTag?.answerIndex, at: now)
         }
+        self.markAnswered(message, accountPeerId: accountPeerId)
     }
 
     /// Android's dialog ID for a chat: the user ID, or minus the group or channel ID.
@@ -332,12 +428,44 @@ public enum KavenAbStrings {
     public static let wordingNoMedia = "In a wording test, remove the question's picture or video, or switch to Picture or Video."
     public static let anonymousTitle = "Anonymous voting"
     public static let anonymousInfo = "Channel polls don't show voters."
+    public static let addQuestion = "Add question"
+    public static let extraQuestionsInfo = "Readers answer one question at a time."
+    public static let removeQuestion = "Remove"
+    public static let followUpPlaceholder = "Ask a follow-up question"
+
+    public static func questionHeader(_ number: Int) -> String {
+        return "QUESTION \(number)"
+    }
+
+    public static func extraOptionPlaceholder(_ number: Int) -> String {
+        return "Option \(number)"
+    }
+
+    public static func extraQuestionNeeded(_ number: Int) -> String {
+        return "Fill in question \(number) and at least 2 answers, or remove it."
+    }
+
+    public static func questionOf(_ number: Int, total: Int) -> String {
+        return "Question \(number) of \(total)"
+    }
+
+    public static func questionNum(_ number: Int) -> String {
+        return "Question \(number)"
+    }
 
     public static func posted(versionCount: Int, seenVersion: Character) -> String {
         if seenVersion == KavenAbTag.versionNeutral {
             return "Posted \(versionCount) versions. This account sees the neutral version."
         } else {
             return "Posted \(versionCount) versions. This account sees version \(seenVersion)."
+        }
+    }
+
+    public static func postedMulti(questionCount: Int, versionCount: Int, seenVersion: Character) -> String {
+        if seenVersion == KavenAbTag.versionNeutral {
+            return "Posted \(questionCount) questions × \(versionCount) versions. This account sees the neutral version."
+        } else {
+            return "Posted \(questionCount) questions × \(versionCount) versions. This account sees version \(seenVersion)."
         }
     }
 }

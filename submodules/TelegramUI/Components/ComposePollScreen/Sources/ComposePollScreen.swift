@@ -72,9 +72,11 @@ public final class ComposedPoll {
     public let deadlineTimeout: Int32?
     public let deadlineDate: Int32?
     public let usedCustomEmojiFiles: [Int64: TelegramMediaFile]
-    /// Kaven: the other versions of a poll with versions (B, and the neutral one), each sent as its own poll after
-    /// this one, which is version A (see KAVEN.md).
+    /// Kaven: the other versions of a poll with versions (B, and the neutral one), plus follow-up questions,
+    /// each sent as its own poll after this one (Q1 version A) (see KAVEN.md).
     public let kavenVersions: [ComposedPoll]
+    public let kavenQuestionCount: Int
+    public let kavenVersionCount: Int
 
     public init(
         publicity: TelegramMediaPollPublicity,
@@ -94,7 +96,9 @@ public final class ComposedPoll {
         deadlineTimeout: Int32?,
         deadlineDate: Int32?,
         usedCustomEmojiFiles: [Int64: TelegramMediaFile],
-        kavenVersions: [ComposedPoll] = []
+        kavenVersions: [ComposedPoll] = [],
+        kavenQuestionCount: Int = 1,
+        kavenVersionCount: Int = 1
     ) {
         self.publicity = publicity
         self.kind = kind
@@ -114,6 +118,8 @@ public final class ComposedPoll {
         self.deadlineDate = deadlineDate
         self.usedCustomEmojiFiles = usedCustomEmojiFiles
         self.kavenVersions = kavenVersions
+        self.kavenQuestionCount = kavenQuestionCount
+        self.kavenVersionCount = kavenVersionCount
     }
 }
 
@@ -279,6 +285,29 @@ final class ComposePollScreenComponent: Component {
         private var kavenVersionBMedia: AttachedMedia?
         private var kavenNeutralMedia: AttachedMedia?
         private var cachedKavenVersionsIcon: UIImage?
+        private final class KavenExtraOptionState {
+            let id: Int
+            let inputState = TextFieldComponent.ExternalState()
+            let fieldTag = NSObject()
+            init(id: Int) {
+                self.id = id
+            }
+        }
+        private final class KavenExtraQuestionState {
+            let id: Int
+            let questionInputState = TextFieldComponent.ExternalState()
+            let questionFieldTag = NSObject()
+            var options: [KavenExtraOptionState]
+            var nextOptionId: Int = 3
+            init(id: Int) {
+                self.id = id
+                self.options = [KavenExtraOptionState(id: 1), KavenExtraOptionState(id: 2)]
+            }
+        }
+        private var kavenExtraQuestions: [KavenExtraQuestionState] = []
+        private var nextKavenExtraQuestionId: Int = 1
+        private var kavenExtraQuestionSections: [Int: ComponentView<Empty>] = [:]
+        private let kavenAddQuestionSection = ComponentView<Empty>()
 
         private var currentLocale: Locale?
         private var didSetupCountries = false
@@ -518,6 +547,7 @@ final class ComposePollScreenComponent: Component {
             case kavenPicturesNeeded
             case kavenVideosNeeded
             case kavenWordingNoMedia
+            case kavenExtraQuestionNeeded(Int)
             case kavenAnswerMediaNotAllowed
             case kavenTooManyAnswers
         }
@@ -543,7 +573,7 @@ final class ComposePollScreenComponent: Component {
             if self.quizAnswerMedia != nil {
                 return true
             }
-            if self.kavenVersionsOn && (self.kavenVersionBInputState.hasText || self.kavenVersionBMedia != nil || self.kavenNeutralMedia != nil) {
+            if self.kavenVersionsOn && (self.kavenVersionBInputState.hasText || self.kavenVersionBMedia != nil || self.kavenNeutralMedia != nil || !self.kavenExtraQuestions.isEmpty) {
                 return true
             }
             return false
@@ -571,6 +601,13 @@ final class ComposePollScreenComponent: Component {
                     if self.kavenMediaForCurrentMode(self.pollDescriptionMedia) == nil
                         || self.kavenMediaForCurrentMode(self.kavenVersionBMedia) == nil {
                         return .kavenVideosNeeded
+                    }
+                }
+                for (qIdx, eq) in self.kavenExtraQuestions.enumerated() {
+                    let qStr = eq.questionInputState.text.string.trimmingCharacters(in: .whitespacesAndNewlines)
+                    let validOptions = eq.options.filter { !$0.inputState.text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                    if qStr.isEmpty || validOptions.count < 2 {
+                        return .kavenExtraQuestionNeeded(qIdx + 2)
                     }
                 }
             }
@@ -728,10 +765,21 @@ final class ComposePollScreenComponent: Component {
             let questionText = ComposedPoll.Text(string: self.pollTextInputState.text.string, entities: textEntities)
             let description = ComposedPoll.Text(string: self.pollDescriptionInputState.text.string, entities: descriptionEntities)
 
-            func makePoll(text: ComposedPoll.Text, media: AnyMediaReference?, options: [TelegramMediaPollOption], correctAnswers: [Data]?, kavenVersions: [ComposedPoll]) -> ComposedPoll {
+            func makePoll(
+                text: ComposedPoll.Text,
+                pollDescription: ComposedPoll.Text = description,
+                pollKind: TelegramMediaPollKind = mappedKind,
+                pollResults: TelegramMediaPollResults = results,
+                media: AnyMediaReference?,
+                options: [TelegramMediaPollOption],
+                correctAnswers: [Data]?,
+                kavenVersions: [ComposedPoll],
+                kavenQuestionCount: Int = 1,
+                kavenVersionCount: Int = 1
+            ) -> ComposedPoll {
                 return ComposedPoll(
                     publicity: self.isAnonymous ? .anonymous : .public,
-                    kind: mappedKind,
+                    kind: pollKind,
                     openAnswers: self.canAddOptions,
                     revotingDisabled: !self.canRevote,
                     shuffleAnswers: self.shuffleOptions,
@@ -739,19 +787,22 @@ final class ComposePollScreenComponent: Component {
                     restrictToSubscribers: self.restrictToSubscribers,
                     limitToCountries: self.limitByCountry ? self.limitToCountries : [],
                     text: text,
-                    description: description,
+                    description: pollDescription,
                     media: media,
                     options: options,
                     correctAnswers: correctAnswers,
-                    results: results,
+                    results: pollResults,
                     deadlineTimeout: deadlineTimeout,
                     deadlineDate: deadlineDate,
                     usedCustomEmojiFiles: usedCustomEmojiFiles,
-                    kavenVersions: kavenVersions
+                    kavenVersions: kavenVersions,
+                    kavenQuestionCount: kavenQuestionCount,
+                    kavenVersionCount: kavenVersionCount
                 )
             }
 
             // Kaven: versions B and N are copies of version A with their own wording or media and tags (see KAVEN.md).
+            // Follow-up questions (Q2..Q10) follow after Q1, one poll per version with the same groupId and questionIndex.
             var kavenVersions: [ComposedPoll] = []
             if self.kavenVersionsOn {
                 let versionBMedia = self.kavenMediaForCurrentMode(self.kavenVersionBMedia)
@@ -789,9 +840,60 @@ final class ComposePollScreenComponent: Component {
                     }
                     kavenVersions.append(makePoll(text: versionText, media: media?.media, options: versionOptions, correctAnswers: versionCorrectAnswers, kavenVersions: []))
                 }
+
+                let allVersions: [Character] = kavenVersionCount == 3
+                    ? [KavenAbTag.versionA, KavenAbTag.versionB, KavenAbTag.versionNeutral]
+                    : [KavenAbTag.versionA, KavenAbTag.versionB]
+                let extraKind: TelegramMediaPollKind = .poll(multipleAnswers: self.effectiveIsMultiAnswer)
+                let emptyDescription = ComposedPoll.Text(string: "", entities: [])
+                let emptyResults = TelegramMediaPollResults(voters: nil, totalVoters: nil, recentVoters: [], solution: nil, hasUnseenVotes: false, canViewStats: false)
+                for (eqIdx, eq) in self.kavenExtraQuestions.enumerated() {
+                    let qIndex = eqIdx + 1
+                    let eqText = ComposedPoll.Text(
+                        string: eq.questionInputState.text.string.trimmingCharacters(in: .whitespacesAndNewlines),
+                        entities: self.kavenCustomEmojiEntities(eq.questionInputState.text)
+                    )
+                    let nonEmptyOptions = eq.options.filter { !$0.inputState.text.string.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                    for version in allVersions {
+                        var eqPollOptions: [TelegramMediaPollOption] = []
+                        for (optIdx, opt) in nonEmptyOptions.enumerated() {
+                            guard let tagData = KavenAbTag.encode(answerIndex: optIdx, groupId: self.kavenGroupId, questionIndex: qIndex, version: version, versionCount: kavenVersionCount) else {
+                                return .kavenTooManyAnswers
+                            }
+                            eqPollOptions.append(TelegramMediaPollOption(
+                                text: opt.inputState.text.string.trimmingCharacters(in: .whitespacesAndNewlines),
+                                entities: self.kavenCustomEmojiEntities(opt.inputState.text),
+                                opaqueIdentifier: tagData,
+                                media: nil,
+                                date: nil,
+                                addedBy: nil
+                            ))
+                        }
+                        kavenVersions.append(makePoll(
+                            text: eqText,
+                            pollDescription: emptyDescription,
+                            pollKind: extraKind,
+                            pollResults: emptyResults,
+                            media: nil,
+                            options: eqPollOptions,
+                            correctAnswers: nil,
+                            kavenVersions: []
+                        ))
+                    }
+                }
             }
 
-            return .ready(makePoll(text: questionText, media: versionAMedia?.media, options: mappedOptions, correctAnswers: mappedCorrectAnswers, kavenVersions: kavenVersions))
+            let totalQuestions = self.kavenVersionsOn ? (1 + self.kavenExtraQuestions.count) : 1
+            let totalVersions = self.kavenVersionsOn ? kavenVersionCount : 1
+            return .ready(makePoll(
+                text: questionText,
+                media: versionAMedia?.media,
+                options: mappedOptions,
+                correctAnswers: mappedCorrectAnswers,
+                kavenVersions: kavenVersions,
+                kavenQuestionCount: totalQuestions,
+                kavenVersionCount: totalVersions
+            ))
         }
 
         /// Kaven: 3 when the neutral version has a picture or video matching the active mode, else 2 (A and B).
@@ -2519,9 +2621,219 @@ final class ComposePollScreenComponent: Component {
                 }
 
                 if self.kavenVersionsOn {
-                    contentHeight += kavenModeSpacing + kavenModeSize.height + kavenVersionsTopSpacing + kavenVersionsSectionSize.height + sectionSpacing
+                    contentHeight += kavenModeSpacing + kavenModeSize.height + kavenVersionsTopSpacing + kavenVersionsSectionSize.height + 16.0
                 } else {
                     contentHeight += 16.0
+                }
+
+                // Kaven: extra follow-up questions (Q2..Q10) and "+ Add question" button when Versions is on.
+                var validExtraIds = Set<Int>()
+                if self.kavenVersionsOn {
+                    for (eqIdx, eq) in self.kavenExtraQuestions.enumerated() {
+                        validExtraIds.insert(eq.id)
+                        let sectionView: ComponentView<Empty>
+                        if let existing = self.kavenExtraQuestionSections[eq.id] {
+                            sectionView = existing
+                        } else {
+                            sectionView = ComponentView<Empty>()
+                            self.kavenExtraQuestionSections[eq.id] = sectionView
+                        }
+
+                        var eqItems: [AnyComponentWithIdentity<Empty>] = []
+                        let eqId = eq.id
+                        eqItems.append(AnyComponentWithIdentity(id: "q", component: AnyComponent(ListComposePollOptionComponent(
+                            externalState: eq.questionInputState,
+                            context: component.context,
+                            theme: theme,
+                            strings: environment.strings,
+                            resetText: nil,
+                            assumeIsEditing: self.inputMediaNodeTargetTag === eq.questionFieldTag,
+                            characterLimit: component.initialData.maxPollTextLength,
+                            attachment: nil,
+                            emptyLineHandling: .allowed,
+                            returnKeyType: .default,
+                            backspaceKeyAction: nil,
+                            selection: nil,
+                            inputMode: self.currentInputMode,
+                            toggleInputMode: { [weak self] in
+                                guard let self else { return }
+                                self.currentInputMode = self.currentInputMode == .keyboard ? .emoji : .keyboard
+                                self.state?.updated(transition: .spring(duration: 0.4))
+                            },
+                            attachAction: nil,
+                            tag: eq.questionFieldTag
+                        ))))
+
+                        for opt in eq.options {
+                            let optId = opt.id
+                            eqItems.append(AnyComponentWithIdentity(id: "opt_\(optId)", component: AnyComponent(ListComposePollOptionComponent(
+                                externalState: opt.inputState,
+                                context: component.context,
+                                theme: theme,
+                                strings: environment.strings,
+                                resetText: nil,
+                                assumeIsEditing: self.inputMediaNodeTargetTag === opt.fieldTag,
+                                characterLimit: component.initialData.maxPollOptionLength,
+                                attachment: nil,
+                                emptyLineHandling: .notAllowed,
+                                returnKeyType: .next,
+                                backspaceKeyAction: eq.options.count > 2 ? { [weak self] in
+                                    guard let self, let target = self.kavenExtraQuestions.first(where: { $0.id == eqId }), target.options.count > 2 else {
+                                        return
+                                    }
+                                    target.options.removeAll(where: { $0.id == optId })
+                                    self.state?.updated(transition: .spring(duration: 0.35))
+                                } : nil,
+                                selection: nil,
+                                inputMode: self.currentInputMode,
+                                toggleInputMode: { [weak self] in
+                                    guard let self else { return }
+                                    self.currentInputMode = self.currentInputMode == .keyboard ? .emoji : .keyboard
+                                    self.state?.updated(transition: .spring(duration: 0.4))
+                                },
+                                attachAction: nil,
+                                tag: opt.fieldTag
+                            ))))
+                        }
+
+                        if eq.options.count < 12 {
+                            eqItems.append(AnyComponentWithIdentity(id: "addOpt", component: AnyComponent(ListActionItemComponent(
+                                theme: theme,
+                                style: .glass,
+                                title: AnyComponent(MultilineTextComponent(
+                                    text: .plain(NSAttributedString(
+                                        string: environment.strings.CreatePoll_AddOption,
+                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
+                                        textColor: theme.list.itemAccentColor
+                                    )),
+                                    maximumNumberOfLines: 1
+                                )),
+                                verticalAlignment: .middle,
+                                leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
+                                    Image(image: self.cachedAddIcon, size: CGSize(width: 26.0, height: 26.0))
+                                )), false),
+                                accessory: .none,
+                                action: { [weak self] _ in
+                                    guard let self, let target = self.kavenExtraQuestions.first(where: { $0.id == eqId }), target.options.count < 12 else {
+                                        return
+                                    }
+                                    let newOpt = KavenExtraOptionState(id: target.nextOptionId)
+                                    target.nextOptionId += 1
+                                    target.options.append(newOpt)
+                                    self.state?.updated(transition: .spring(duration: 0.35))
+                                }
+                            ))))
+                        }
+
+                        let sectionSize = sectionView.update(
+                            transition: transition,
+                            component: AnyComponent(ListSectionComponent(
+                                theme: theme,
+                                style: .glass,
+                                header: AnyComponent(KavenExtraHeaderComponent(
+                                    title: KavenAbStrings.questionHeader(eqIdx + 2),
+                                    removeTitle: KavenAbStrings.removeQuestion,
+                                    theme: theme,
+                                    fontSize: presentationData.listsFontSize.itemListBaseHeaderFontSize,
+                                    onRemove: { [weak self] in
+                                        guard let self else { return }
+                                        self.deactivateInput()
+                                        self.kavenExtraQuestions.removeAll(where: { $0.id == eqId })
+                                        self.state?.updated(transition: .spring(duration: 0.35))
+                                    }
+                                )),
+                                footer: nil,
+                                items: eqItems
+                            )),
+                            environment: {},
+                            containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
+                        )
+                        let sectionFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: sectionSize)
+                        if let view = sectionView.view as? ListSectionComponent.View {
+                            if view.superview == nil {
+                                self.scrollView.addSubview(view)
+                                sectionView.parentState = state
+                            }
+                            transition.setFrame(view: view, frame: sectionFrame)
+                            transition.setAlpha(view: view, alpha: 1.0)
+                            view.isUserInteractionEnabled = true
+                            if let qView = view.itemView(id: "q") as? ListComposePollOptionComponent.View {
+                                qView.updateCustomPlaceholder(value: KavenAbStrings.followUpPlaceholder, size: qView.bounds.size, transition: .immediate)
+                            }
+                            for (optIdx, opt) in eq.options.enumerated() {
+                                if let optView = view.itemView(id: "opt_\(opt.id)") as? ListComposePollOptionComponent.View {
+                                    optView.updateCustomPlaceholder(value: KavenAbStrings.extraOptionPlaceholder(optIdx + 1), size: optView.bounds.size, transition: .immediate)
+                                }
+                            }
+                        }
+                        contentHeight += sectionSize.height + 16.0
+                    }
+                }
+                for (id, sectionView) in self.kavenExtraQuestionSections where !validExtraIds.contains(id) {
+                    sectionView.view?.removeFromSuperview()
+                    self.kavenExtraQuestionSections.removeValue(forKey: id)
+                }
+
+                var addQuestionItems: [AnyComponentWithIdentity<Empty>] = []
+                if self.kavenExtraQuestions.count < 9 {
+                    addQuestionItems.append(AnyComponentWithIdentity(id: "addQuestion", component: AnyComponent(ListActionItemComponent(
+                        theme: theme,
+                        style: .glass,
+                        title: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(
+                                string: KavenAbStrings.addQuestion,
+                                font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
+                                textColor: theme.list.itemAccentColor
+                            )),
+                            maximumNumberOfLines: 1
+                        )),
+                        verticalAlignment: .middle,
+                        leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
+                            Image(image: self.cachedAddIcon, size: CGSize(width: 28.0, height: 28.0))
+                        )), false),
+                        accessory: .none,
+                        action: { [weak self] _ in
+                            guard let self, self.kavenExtraQuestions.count < 9 else {
+                                return
+                            }
+                            let eq = KavenExtraQuestionState(id: self.nextKavenExtraQuestionId)
+                            self.nextKavenExtraQuestionId += 1
+                            self.kavenExtraQuestions.append(eq)
+                            self.state?.updated(transition: .spring(duration: 0.35))
+                        }
+                    ))))
+                }
+                let addQuestionSize = self.kavenAddQuestionSection.update(
+                    transition: transition,
+                    component: AnyComponent(ListSectionComponent(
+                        theme: theme,
+                        style: .glass,
+                        header: nil,
+                        footer: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(
+                                string: KavenAbStrings.extraQuestionsInfo,
+                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
+                                textColor: theme.list.freeTextColor
+                            )),
+                            maximumNumberOfLines: 0
+                        )),
+                        items: addQuestionItems
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
+                )
+                let addQuestionFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: addQuestionSize)
+                if let addQuestionView = self.kavenAddQuestionSection.view {
+                    if addQuestionView.superview == nil {
+                        self.scrollView.addSubview(addQuestionView)
+                        self.kavenAddQuestionSection.parentState = state
+                    }
+                    transition.setFrame(view: addQuestionView, frame: addQuestionFrame)
+                    transition.setAlpha(view: addQuestionView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
+                    addQuestionView.isUserInteractionEnabled = self.kavenVersionsOn
+                }
+                if self.kavenVersionsOn {
+                    contentHeight += addQuestionSize.height + sectionSpacing
                 }
             }
 
@@ -3769,6 +4081,9 @@ public class ComposePollScreen: ViewControllerComponentContainer, AttachmentCont
         case .kavenWordingNoMedia:
             title = nil
             text = KavenAbStrings.wordingNoMedia
+        case let .kavenExtraQuestionNeeded(number):
+            title = nil
+            text = KavenAbStrings.extraQuestionNeeded(number)
         case .kavenAnswerMediaNotAllowed:
             title = nil
             text = KavenAbStrings.versionsNoAnswerMedia
@@ -4057,6 +4372,85 @@ private final class KavenMediaThumbComponent: Component {
             }
 
             return size
+        }
+    }
+
+    func makeView() -> View {
+        return View(frame: CGRect())
+    }
+
+    func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+        return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
+    }
+}
+
+/// Kaven A/B polls: header row for an extra follow-up question ("QUESTION 2" + red "Remove" button).
+private final class KavenExtraHeaderComponent: Component {
+    let title: String
+    let removeTitle: String
+    let theme: PresentationTheme
+    let fontSize: CGFloat
+    let onRemove: () -> Void
+
+    init(
+        title: String,
+        removeTitle: String,
+        theme: PresentationTheme,
+        fontSize: CGFloat,
+        onRemove: @escaping () -> Void
+    ) {
+        self.title = title
+        self.removeTitle = removeTitle
+        self.theme = theme
+        self.fontSize = fontSize
+        self.onRemove = onRemove
+    }
+
+    static func == (lhs: KavenExtraHeaderComponent, rhs: KavenExtraHeaderComponent) -> Bool {
+        return lhs.title == rhs.title && lhs.removeTitle == rhs.removeTitle && lhs.theme === rhs.theme && lhs.fontSize == rhs.fontSize
+    }
+
+    final class View: UIView {
+        private let titleLabel = UILabel()
+        private let removeButton = UIButton(type: .system)
+        private var onRemove: (() -> Void)?
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            self.addSubview(self.titleLabel)
+            self.removeButton.addTarget(self, action: #selector(self.removePressed), for: .touchUpInside)
+            self.addSubview(self.removeButton)
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        @objc private func removePressed() {
+            self.onRemove?()
+        }
+
+        func update(component: KavenExtraHeaderComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+            self.onRemove = component.onRemove
+            self.titleLabel.text = component.title
+            self.titleLabel.font = Font.regular(component.fontSize)
+            self.titleLabel.textColor = component.theme.list.freeTextColor
+            self.removeButton.setTitle(component.removeTitle, for: .normal)
+            self.removeButton.titleLabel?.font = Font.regular(component.fontSize)
+            self.removeButton.setTitleColor(component.theme.list.itemDestructiveColor, for: .normal)
+
+            let titleSize = self.titleLabel.sizeThatFits(availableSize)
+            let removeSize = self.removeButton.sizeThatFits(availableSize)
+            let height = max(titleSize.height, removeSize.height, 20.0)
+            let isRTL = UIView.userInterfaceLayoutDirection(for: self.semanticContentAttribute) == .rightToLeft
+            if isRTL {
+                self.titleLabel.frame = CGRect(x: availableSize.width - titleSize.width, y: floor((height - titleSize.height) * 0.5), width: titleSize.width, height: titleSize.height)
+                self.removeButton.frame = CGRect(x: 0.0, y: floor((height - removeSize.height) * 0.5), width: removeSize.width, height: removeSize.height)
+            } else {
+                self.titleLabel.frame = CGRect(x: 0.0, y: floor((height - titleSize.height) * 0.5), width: titleSize.width, height: titleSize.height)
+                self.removeButton.frame = CGRect(x: availableSize.width - removeSize.width, y: floor((height - removeSize.height) * 0.5), width: removeSize.width, height: removeSize.height)
+            }
+            return CGSize(width: availableSize.width, height: height)
         }
     }
 

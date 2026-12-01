@@ -676,6 +676,13 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
             }
         }
     }
+
+    private let kavenRevisionPromise = ValuePromise<Int>(0)
+    private var kavenRevision: Int = 0
+    func bumpKavenRevision() {
+        self.kavenRevision += 1
+        self.kavenRevisionPromise.set(self.kavenRevision)
+    }
     
     private let justSentTextMessagePromise = ValuePromise<Bool>(false)
     var justSentTextMessage: Bool = false {
@@ -1868,7 +1875,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
         let promises = combineLatest(
             self.historyAppearsClearedPromise.get(),
             self.pendingUnpinnedAllMessagesPromise.get(),
-            self.pendingRemovedMessagesPromise.get(),
+            combineLatest(self.pendingRemovedMessagesPromise.get(), self.kavenRevisionPromise.get()) |> map { $0.0 },
             self.currentlyPlayingMessageIdPromise.get(),
             self.scrollToMessageIdPromise.get(),
             self.chatHasBotsPromise.get(),
