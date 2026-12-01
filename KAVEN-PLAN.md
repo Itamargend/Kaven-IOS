@@ -13,18 +13,18 @@ needs from it. The spec stays the source of truth for design decisions.
 ## 1. Where things stand
 
 - Phase 1 (set up) passed on 2026-11-22.
-- Phase 2 (build) is underway. Both apps have the composer and reader view for single- and multi-question A/B polls:
-  the Versions switch, the 3-way mode picker (Wording, Picture, Video), version B and an optional neutral picture or
-  video, "+ Add question" (up to 10 questions) with progressive reveal as readers vote, default 24-hour end time with
-  results hidden until close, a read-only anonymous voting note in channels, one version per reader with a
-  "Poll with versions" label (and "Question X of Y" when multi-question), the picture blur and the play-to-the-end lock,
-  the event log, and deleting every version and question of a group at once. All of it was checked on Telegram's test
-  servers.
+- Phase 2 (build) is underway. Both apps have the full composer and reader view for single- and multi-question A/B
+  polls: the Versions switch, the 3-way mode picker (Wording, Picture, Video), version B and an optional neutral
+  picture or video, "+ Add question" (up to 10 questions) with progressive reveal as readers vote, "Preview versions"
+  before posting (with interactive blur reveal, video lock preview, version/question tabs, and Post CTA), default
+  24-hour end time with results hidden until close, a read-only anonymous voting note in channels, one version per
+  reader with a "Poll with versions" label (and "Question X of Y" when multi-question), the picture blur and the
+  play-to-the-end lock, the event log, and deleting every version and question of a group at once. All of it was
+  checked on Telegram's test servers.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
-- Step 3.1 had no first-look notes ("none yet"). Step 3.2 design calls are decided: Wording/Picture/Video picker,
-  progressive reveal for extra questions, channels only, and no votes-per-version cap.
-- Not built yet: preview before posting, the results screen, export, the Hebrew and dark-mode pass, the README and
-  the package.
+- Step 3.1 had no first-look notes ("none yet"). Step 3.2 is complete on both apps.
+- Not built yet: the results screen and export (step 3.3), the Hebrew and dark-mode pass (3.4), reader accounts and
+  real-phone check (3.5–3.7), the README and the package.
 
 ### Repos
 
@@ -180,7 +180,9 @@ needs explaining.
 - Done (2026-12-01): "+ Add question" (up to 10 questions total, `questionIndex` 0–9), progressive reveal as readers
   vote (Itamar decided), "Question X of Y" subtitles, and full-group delete across all questions of a group (Android
   ±5 minutes, iOS ±50 message IDs).
-- Left: "Preview each version, then post": a look at A, B and the neutral version, with blur and lock, before posting.
+- Done (2026-12-01): "Preview versions" sheet in both composers (`KavenPollPreviewSheet.java` on Android,
+  `KavenPollPreviewSheet.swift` on iOS) with Version A/B/Neutral tabs, question chips, interactive picture blur reveal,
+  video play-to-end lock preview, and a direct Post button.
 
 **3.3 Results and export** (the largest step; the owner only). The spec is in section 7. A starting proposal:
 - Entry: on a poll with versions, the owner gets "Compare versions" (under the poll, where Telegram shows its own

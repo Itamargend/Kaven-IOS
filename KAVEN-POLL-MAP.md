@@ -41,8 +41,10 @@ drift as the code changes; if one has moved, search for the named function. Andr
 - Composer (`ChatAttachAlertPollLayout`): the Versions switch, 3-way Wording/Picture/Video mode picker
   (`KavenModePickerCell`), version B text field (Wording) or version A/B/neutral media rows (`KavenMediaRowCell`, media
   indices -2, -20, -21, gallery-only with media-type check), "+ Add question" follow-up cards (`KavenExtraHeaderCell`,
-  `KavenExtraEditCell`, up to 10 total questions), read-only Anonymous voting row, and default 24-hour Limit Duration +
-  Hide Results. Each question and version posts in order (`q = 0..Q-1`, A/B/N) with its own media pack.
+  `KavenExtraEditCell`, up to 10 total questions), "Preview versions" (`ui/Components/poll/KavenPollPreviewSheet.java`,
+  with Version A/B/Neutral tabs, question chips, interactive blur reveal, video lock preview, and Post CTA), read-only
+  Anonymous voting row, and default 24-hour Limit Duration + Hide Results. Each question and version posts in order
+  (`q = 0..Q-1`, A/B/N) with its own media pack.
 - Reader: `ChatActivity` scans loaded/new batches (`KavenAbPolls.observeMessages`), hides wrong versions and unrevealed
   follow-up questions (stashing this account's pending follow-up questions in `kavenDeferredQuestions` and revealing
   them immediately when `NotificationCenter.kavenAbPollsDidChange` or `didUpdatePollResults` fires), `DialogCell` shows
@@ -75,10 +77,11 @@ drift as the code changes; if one has moved, search for the named function. Andr
 - Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings), 3-way Wording/Picture/Video
   `SegmentControlComponent`, version B text field (Wording) or version A/B/neutral media rows with
   `KavenMediaThumbComponent` (gallery-only with media-type check), "+ Add question" follow-up cards
-  (`KavenExtraHeaderComponent`, up to 10 total questions), read-only Anonymous voting row, and default 1-day Limit
-  Duration + Hide Results. `ComposedPoll.kavenVersions` carries B, N, and all follow-up questions in order;
-  `ChatControllerOpenAttachmentMenu` sends them in one call and reports how many questions/versions were posted and
-  which version this account sees.
+  (`KavenExtraHeaderComponent`, up to 10 total questions), "Preview versions" (`KavenPollPreviewSheet.swift`, with
+  Version A/B/Neutral tabs, question chips, interactive blur reveal, video lock preview, and Post CTA), read-only
+  Anonymous voting row, and default 1-day Limit Duration + Hide Results. `ComposedPoll.kavenVersions` carries B, N, and
+  all follow-up questions in order; `ChatControllerOpenAttachmentMenu` sends them in one call and reports how many
+  questions/versions were posted and which version this account sees.
 - Reader: `ChatHistoryEntriesForView` scans the history batch (`KavenAbPolls.observeHistory`) and hides wrong versions
   and unrevealed follow-up questions; `ChatHistoryListNode.bumpKavenRevision()` re-runs filtering immediately when
   `KavenAbPolls.didChangeNotification` fires on vote. `ChatListItemStrings` previews "Poll with versions", the poll
