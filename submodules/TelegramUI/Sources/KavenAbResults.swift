@@ -589,6 +589,20 @@ enum KavenAbResults {
         }
     }
 
+    static func formatCiRange(_ gap: GapStat) -> String {
+        if gap.lowPts > 0.0 {
+            let lo = max(1, self.jRound(gap.lowPts))
+            let hi = max(lo, self.jRound(gap.highPts))
+            return KavenAbStrings.resultsCiRange(low: "+\(lo)", high: "+\(hi)")
+        } else if gap.highPts < 0.0 {
+            let lo = max(1, self.jRound(-gap.highPts))
+            let hi = max(lo, self.jRound(-gap.lowPts))
+            return KavenAbStrings.resultsCiRange(low: "+\(lo)", high: "+\(hi)")
+        } else {
+            return KavenAbStrings.resultsCiRange(low: self.formatSignedPts(gap.lowPts), high: self.formatSignedPts(gap.highPts))
+        }
+    }
+
     static func formatSignedPts(_ val: Double) -> String {
         if abs(val) < 0.05 {
             return "0.0"
@@ -909,7 +923,8 @@ enum KavenAbResults {
                 ? "✓  \(KavenAbStrings.resultsClearWinner)"
                 : "≈  \(KavenAbStrings.resultsInconclusiveBadge)"
             let bigDelta = String(format: "%+.1f pts", qr.primaryGap.displayDelta(relative: false))
-            let headline = self.formatHeadline(qr.primaryGap)
+            let winnerChar: Character? = qr.primaryGap.significant ? (qr.primaryGap.diffPts > 0.0 ? qr.primaryGap.leftVersion : qr.primaryGap.rightVersion) : nil
+            let headline = winnerChar.map { KavenAbStrings.resultsLeadsOn(winner: $0, answer: qr.primaryGap.answerText) } ?? KavenAbStrings.resultsTooClose
             let headAttrs: [NSAttributedString.Key: Any] = [
                 .font: UIFont.systemFont(ofSize: 30.0, weight: .bold),
                 .foregroundColor: ink

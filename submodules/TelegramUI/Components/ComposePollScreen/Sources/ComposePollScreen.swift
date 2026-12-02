@@ -1954,48 +1954,8 @@ final class ComposePollScreenComponent: Component {
                     kavenModeView.isUserInteractionEnabled = self.kavenVersionsOn
                 }
 
-                let modeHintText: String
-                switch self.kavenTestMode {
-                case .wording:
-                    modeHintText = KavenAbStrings.modeHintWording
-                case .picture:
-                    modeHintText = KavenAbStrings.modeHintPicture
-                case .video:
-                    modeHintText = KavenAbStrings.modeHintVideo
-                }
-                let kavenModeHintSize = self.kavenModeHint.update(
-                    transition: transition,
-                    component: AnyComponent(MultilineTextComponent(
-                        text: .plain(NSAttributedString(
-                            string: modeHintText,
-                            font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
-                            textColor: theme.list.freeTextColor
-                        )),
-                        horizontalAlignment: .center,
-                        maximumNumberOfLines: 2
-                    )),
-                    environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset - 16.0, height: 100.0)
-                )
-                let kavenModeHintFrame = CGRect(
-                    origin: CGPoint(
-                        x: floor(bandCenterX - kavenModeHintSize.width * 0.5),
-                        y: contentHeight + kavenModeSize.height + 8.0
-                    ),
-                    size: kavenModeHintSize
-                )
-                if let kavenModeHintView = self.kavenModeHint.view {
-                    if kavenModeHintView.superview == nil {
-                        self.scrollView.addSubview(kavenModeHintView)
-                        self.kavenModeHint.parentState = state
-                    }
-                    transition.setFrame(view: kavenModeHintView, frame: kavenModeHintFrame)
-                    transition.setAlpha(view: kavenModeHintView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
-                    kavenModeHintView.isUserInteractionEnabled = false
-                }
-
                 if self.kavenVersionsOn {
-                    contentHeight += kavenModeSize.height + 8.0 + kavenModeHintSize.height + 18.0
+                    contentHeight += kavenModeSize.height + 16.0
                 }
             }
 
@@ -2038,7 +1998,7 @@ final class ComposePollScreenComponent: Component {
                 switch self.kavenTestMode {
                 case .wording:
                     pollTextHeaderTitle = KavenAbStrings.questionHeaderWording
-                    pollTextFooterText = KavenAbStrings.versionsFooterWording
+                    pollTextFooterText = nil
                     pollTextSectionItems.append(AnyComponentWithIdentity(id: "wordingB", component: AnyComponent(ListComposePollOptionComponent(
                         externalState: self.kavenVersionBInputState,
                         context: component.context,
@@ -2071,7 +2031,7 @@ final class ComposePollScreenComponent: Component {
                 case .picture, .video:
                     let isVideo = self.kavenTestMode == .video
                     pollTextHeaderTitle = KavenAbStrings.questionHeaderShared
-                    pollTextFooterText = isVideo ? KavenAbStrings.versionsFooterVideo : KavenAbStrings.versionsFooterPicture
+                    pollTextFooterText = nil
                     let rows: [(String, String, UIColor, String, Bool, MediaAttachSubject, AttachedMedia?)] = [
                         (
                             "mediaA",
@@ -2102,39 +2062,42 @@ final class ComposePollScreenComponent: Component {
                         )
                     ]
                     for (rowId, badgeLetter, badgeColor, rowTitle, optional, subject, attached) in rows {
-                        let subtitle: String
+                        let subtitle: String?
                         if let attached {
                             if attached.progress != nil {
                                 subtitle = KavenAbStrings.uploading
                             } else {
-                                subtitle = isVideo ? KavenAbStrings.videoSelected : KavenAbStrings.pictureSelected
+                                subtitle = nil
                             }
                         } else if optional {
                             subtitle = isVideo ? KavenAbStrings.pickVideoOptional : KavenAbStrings.pickPictureOptional
                         } else {
                             subtitle = isVideo ? KavenAbStrings.pickVideo : KavenAbStrings.pickPicture
                         }
+                        var titleStackItems: [AnyComponentWithIdentity<Empty>] = [
+                            AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
+                                text: .plain(NSAttributedString(
+                                    string: rowTitle,
+                                    font: Font.semibold(presentationData.listsFontSize.baseDisplaySize * 15.5 / 17.0),
+                                    textColor: theme.list.itemPrimaryTextColor
+                                )),
+                                maximumNumberOfLines: 1
+                            )))
+                        ]
+                        if let subtitle {
+                            titleStackItems.append(AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
+                                text: .plain(NSAttributedString(
+                                    string: subtitle,
+                                    font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
+                                    textColor: theme.list.itemSecondaryTextColor
+                                )),
+                                maximumNumberOfLines: 1
+                            ))))
+                        }
                         pollTextSectionItems.append(AnyComponentWithIdentity(id: rowId, component: AnyComponent(ListActionItemComponent(
                             theme: theme,
                             style: .glass,
-                            title: AnyComponent(VStack([
-                                AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
-                                    text: .plain(NSAttributedString(
-                                        string: rowTitle,
-                                        font: Font.semibold(presentationData.listsFontSize.baseDisplaySize * 15.5 / 17.0),
-                                        textColor: theme.list.itemPrimaryTextColor
-                                    )),
-                                    maximumNumberOfLines: 1
-                                ))),
-                                AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
-                                    text: .plain(NSAttributedString(
-                                        string: subtitle,
-                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
-                                        textColor: theme.list.itemSecondaryTextColor
-                                    )),
-                                    maximumNumberOfLines: 1
-                                )))
-                            ], alignment: .left, spacing: 2.0)),
+                            title: AnyComponent(VStack(titleStackItems, alignment: .left, spacing: 2.0)),
                             verticalAlignment: .middle,
                             contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
                             leftIcon: .custom(AnyComponentWithIdentity(id: rowId, component: AnyComponent(KavenVersionBadgeComponent(
@@ -2791,14 +2754,7 @@ final class ComposePollScreenComponent: Component {
                         theme: theme,
                         style: .glass,
                         header: nil,
-                        footer: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(
-                                string: KavenAbStrings.extraQuestionsInfo,
-                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
-                                textColor: theme.list.freeTextColor
-                            )),
-                            maximumNumberOfLines: 0
-                        )),
+                        footer: nil,
                         items: addQuestionItems
                     )),
                     environment: {},
@@ -2914,38 +2870,6 @@ final class ComposePollScreenComponent: Component {
             }
 
             var pollSettingsSectionItems: [AnyComponentWithIdentity<Empty>] = []
-            if isChannel && self.kavenVersionsOn {
-                pollSettingsSectionItems.append(AnyComponentWithIdentity(id: "kavenAnonymous", component: AnyComponent(ListActionItemComponent(
-                    theme: theme,
-                    style: .glass,
-                    title: AnyComponent(VStack([
-                        AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(
-                                string: KavenAbStrings.anonymousTitle,
-                                font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
-                                textColor: theme.list.itemPrimaryTextColor
-                            )),
-                            maximumNumberOfLines: 2
-                        ))),
-                        AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(
-                                string: KavenAbStrings.anonymousInfo,
-                                font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
-                                textColor: theme.list.itemSecondaryTextColor
-                            )),
-                            maximumNumberOfLines: 3,
-                            lineSpacing: 0.1
-                        )))
-                    ], alignment: .left, spacing: 4.0)),
-                    verticalAlignment: .middle,
-                    contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
-                    leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
-                        Image(image: self.cachedViewIcon, size: CGSize(width: 30.0, height: 30.0))
-                    )), false),
-                    accessory: .none,
-                    action: nil
-                ))))
-            }
             if !isChannel {
                 pollSettingsSectionItems.append(AnyComponentWithIdentity(id: "anonymous", component: AnyComponent(ListActionItemComponent(
                     theme: theme,

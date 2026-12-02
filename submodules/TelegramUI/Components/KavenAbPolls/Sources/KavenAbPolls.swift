@@ -490,84 +490,84 @@ public enum KavenAbStrings {
         return self.isHebrew ? he : en
     }
 
-    public static var pollWithVersions: String { self.t("A/B test poll", "סקר מבחן A/B") }
+    public static var pollWithVersions: String { self.t("A/B test", "מבחן A/B") }
     public static var versions: String { self.t("A/B Test", "מבחן A/B") }
-    public static var versionsInfo: String { self.t("Randomly split readers between Version A (control) and Version B (variant) to see which performs better.", "חלק קוראים באקראי בין גרסה A (ביקורת) לגרסה B (וריאנט) כדי לראות מה עובד טוב יותר.") }
+    public static var versionsInfo: String { self.t("Split readers across versions", "חלק קוראים בין גרסאות") }
     public static var versionsHeader: String { self.t("A/B TEST", "מבחן A/B") }
-    public static var versionsFooter: String { self.t("Version A is the question above. A version left without words uses version A's question.", "גרסה A היא השאלה למעלה. גרסה ללא מלל תשתמש בשאלה של גרסה A.") }
-    public static var versionBPlaceholder: String { self.t("Version B: new wording, picture or video", "גרסה B: ניסוח חדש, תמונה או סרטון") }
-    public static var neutralPlaceholder: String { self.t("Neutral version (optional)", "גרסה ניטרלית (אופציונלי)") }
+    public static var versionsFooter: String { "" }
+    public static var versionBPlaceholder: String { self.t("Version B (variant)", "גרסה B (וריאנט)") }
+    public static var neutralPlaceholder: String { self.t("Neutral", "ניטרלית") }
     public static var versionBNeeded: String { self.t("Give version B its own wording, picture or video.", "תן לגרסה B ניסוח, תמונה או סרטון משלה.") }
-    public static var versionsNoAnswerMedia: String { self.t("In an A/B test poll, only the versions can have a picture or video. Remove it from the answer, or turn off A/B Test.", "בסקר מבחן A/B, רק לגרסאות יכולה להיות תמונה או סרטון. הסר אותם מהתשובה או כבה מבחן A/B.") }
+    public static var versionsNoAnswerMedia: String { self.t("Answer media is not available in A/B tests.", "מדיה בתשובות לא זמינה במבחני A/B.") }
     public static var versionsTooManyAnswers: String { self.t("An A/B test poll can have up to 12 answers.", "בסקר מבחן A/B יכולות להיות עד 12 תשובות.") }
-    public static var revealHint: String { self.t("Tap to see the picture", "הקש כדי לראות את התמונה") }
-    public static var revealFirst: String { self.t("Tap the picture first, then vote.", "הקש על התמונה תחילה, ואז הצבע.") }
-    public static var watchHint: String { self.t("Watch to the end to vote", "צפה עד הסוף כדי להצביע") }
-    public static var watchFirst: String { self.t("Watch the video to the end, then vote.", "צפה בסרטון עד הסוף, ואז הצבע.") }
+    public static var revealHint: String { self.t("Tap to reveal", "הקש לחשיפה") }
+    public static var revealFirst: String { self.t("Reveal picture to vote", "חשוף תמונה כדי להצביע") }
+    public static var watchHint: String { self.t("Watch to vote", "צפה כדי להצביע") }
+    public static var watchFirst: String { self.t("Watch video to vote", "צפה בסרטון כדי להצביע") }
     public static var modeWording: String { self.t("Wording", "ניסוח") }
     public static var modePicture: String { self.t("Picture", "תמונה") }
     public static var modeVideo: String { self.t("Video", "וידאו") }
-    public static var modeHintWording: String { self.t("Compare two phrasings of your question · same answers", "השווה שני ניסוחים לשאלה · אותן תשובות") }
-    public static var modeHintPicture: String { self.t("Compare blurred pictures · revealed before voting", "השווה תמונות מטושטשות · נחשפות לפני ההצבעה") }
-    public static var modeHintVideo: String { self.t("Compare video clips · watched to the end before voting", "השווה סרטונים · נצפים עד הסוף לפני ההצבעה") }
-    public static var questionHeaderWording: String { self.t("QUESTIONS · A VS B", "שאלות · A מול B") }
-    public static var questionHeaderShared: String { self.t("SHARED QUESTION", "שאלה משותפת") }
-    public static var versionAWordingPlaceholder: String { self.t("Version A (control) — ask your question", "גרסה A (ביקורת) — כתוב את השאלה") }
-    public static var versionBWordingPlaceholder: String { self.t("Version B (variant) — try a different phrasing", "גרסה B (וריאנט) — נסה ניסוח אחר") }
-    public static var versionAPicture: String { self.t("Version A · Control picture", "גרסה A · תמונת ביקורת") }
-    public static var versionBPicture: String { self.t("Version B · Variant picture", "גרסה B · תמונת וריאנט") }
-    public static var neutralPicture: String { self.t("Neutral · Baseline picture", "ניטרלית · תמונת בסיס") }
-    public static var versionAVideo: String { self.t("Version A · Control video", "גרסה A · סרטון ביקורת") }
-    public static var versionBVideo: String { self.t("Version B · Variant video", "גרסה B · סרטון וריאנט") }
-    public static var neutralVideo: String { self.t("Neutral · Baseline video", "ניטרלית · סרטון בסיס") }
-    public static var pickPicture: String { self.t("Tap to pick a picture", "הקש לבחירת תמונה") }
-    public static var pickPictureOptional: String { self.t("Optional · Tap to pick a picture", "אופציונלי · הקש לבחירת תמונה") }
-    public static var pickVideo: String { self.t("Tap to pick a video", "הקש לבחירת סרטון") }
-    public static var pickVideoOptional: String { self.t("Optional · Tap to pick a video", "אופציונלי · הקש לבחירת סרטון") }
+    public static var modeHintWording: String { "" }
+    public static var modeHintPicture: String { "" }
+    public static var modeHintVideo: String { "" }
+    public static var questionHeaderWording: String { self.t("QUESTIONS", "שאלות") }
+    public static var questionHeaderShared: String { self.t("QUESTION", "שאלה") }
+    public static var versionAWordingPlaceholder: String { self.t("Version A (control)", "גרסה A (ביקורת)") }
+    public static var versionBWordingPlaceholder: String { self.t("Version B (variant)", "גרסה B (וריאנט)") }
+    public static var versionAPicture: String { self.t("Version A (control)", "גרסה A (ביקורת)") }
+    public static var versionBPicture: String { self.t("Version B (variant)", "גרסה B (וריאנט)") }
+    public static var neutralPicture: String { self.t("Neutral", "ניטרלית") }
+    public static var versionAVideo: String { self.t("Version A (control)", "גרסה A (ביקורת)") }
+    public static var versionBVideo: String { self.t("Version B (variant)", "גרסה B (וריאנט)") }
+    public static var neutralVideo: String { self.t("Neutral", "ניטרלית") }
+    public static var pickPicture: String { self.t("Add picture", "הוסף תמונה") }
+    public static var pickPictureOptional: String { self.t("Optional", "אופציונלי") }
+    public static var pickVideo: String { self.t("Add video", "הוסף סרטון") }
+    public static var pickVideoOptional: String { self.t("Optional", "אופציונלי") }
     public static var pictureSelected: String { self.t("Picture selected", "תמונה נבחרה") }
     public static var videoSelected: String { self.t("Video selected", "סרטון נבחר") }
     public static var uploading: String { self.t("Uploading…", "מעלה…") }
-    public static var versionsFooterWording: String { self.t("Readers are split randomly between Question A (control) and Question B (variant) with the same answer choices.", "הקוראים מחולקים באקראי בין שאלה A (ביקורת) לשאלה B (וריאנט) עם אותן אפשרויות תשובה.") }
-    public static var versionsFooterPicture: String { self.t("All versions share the question and answers. Pictures stay blurred until tapped; add Neutral to measure true lift.", "כל הגרסאות חולקות את השאלה והתשובות. התמונות נשארות מטושטשות עד להקשה; הוסף ניטרלית למדידת שיפור אמיתי.") }
-    public static var versionsFooterVideo: String { self.t("All versions share the question and answers. Clips must play to the end to vote; add Neutral to measure true lift.", "כל הגרסאות חולקות את השאלה והתשובות. יש לצפות בסרטון עד הסוף; הוסף ניטרלית למדידת שיפור אמיתי.") }
+    public static var versionsFooterWording: String { "" }
+    public static var versionsFooterPicture: String { "" }
+    public static var versionsFooterVideo: String { "" }
     public static var pickPictureError: String { self.t("Pick a picture for a picture test.", "בחר תמונה למבחן תמונה.") }
     public static var pickVideoError: String { self.t("Pick a video for a video test.", "בחר סרטון למבחן וידאו.") }
     public static var versionBWordingNeeded: String { self.t("Write wording for version B.", "כתוב ניסוח עבור גרסה B.") }
     public static var picturesNeeded: String { self.t("Pick a picture for both version A and version B.", "בחר תמונה גם לגרסה A וגם לגרסה B.") }
     public static var videosNeeded: String { self.t("Pick a video for both version A and version B.", "בחר סרטון גם לגרסה A וגם לגרסה B.") }
-    public static var wordingNoMedia: String { self.t("In a wording test, remove the question's picture or video, or switch to Picture or Video.", "במבחן ניסוח, הסר את התמונה או הסרטון מהשאלה, או עבור לתמונה או לווידאו.") }
+    public static var wordingNoMedia: String { self.t("Remove media or switch to Picture or Video.", "הסר מדיה או עבור לתמונה או לווידאו.") }
     public static var anonymousTitle: String { self.t("Anonymous voting", "הצבעה אנונימית") }
     public static var anonymousInfo: String { self.t("Channel polls don't show voters.", "סקרים בערוץ לא מציגים מצביעים.") }
     public static var addQuestion: String { self.t("Add question", "הוסף שאלה") }
-    public static var extraQuestionsInfo: String { self.t("Readers answer one question at a time.", "הקוראים עונים על שאלה אחת בכל פעם.") }
+    public static var extraQuestionsInfo: String { "" }
     public static var removeQuestion: String { self.t("Remove", "הסר") }
-    public static var followUpPlaceholder: String { self.t("Ask a follow-up question", "שאל שאלת המשך") }
+    public static var followUpPlaceholder: String { self.t("Question", "שאלה") }
     public static var compareVersions: String { self.t("A/B Results", "תוצאות A/B") }
 
     // Preview sheet
-    public static var previewVersions: String { self.t("Preview A/B test", "תצוגה מקדימה למבחן A/B") }
+    public static var previewVersions: String { self.t("Preview", "תצוגה מקדימה") }
     public static var previewTitle: String { self.t("Preview", "תצוגה מקדימה") }
     public static var previewVersionA: String { self.t("Version A", "גרסה A") }
     public static var previewVersionB: String { self.t("Version B", "גרסה B") }
     public static var previewNeutral: String { self.t("Neutral", "ניטרלית") }
     public static var previewResultsHidden: String { self.t("Results hidden until close", "התוצאות מוסתרות עד הסגירה") }
-    public static var previewWordingNote: String { self.t("Each reader sees one wording. Results stay hidden until the poll closes.", "כל קורא רואה ניסוח אחד. התוצאות נשארות מוסתרות עד שהסקר נסגר.") }
-    public static var previewPictureNote: String { self.t("Pictures go out blurred. Tap the picture above to preview the reveal.", "תמונות נשלחות מטושטשות. הקש על התמונה למעלה כדי לבדוק את החשיפה.") }
-    public static var previewVideoNote: String { self.t("Clips must play to the end before voting. Tap the clip above to preview unlocking.", "יש לצפות בסרטון עד הסוף לפני ההצבעה. הקש על הסרטון למעלה כדי לבדוק פתיחה.") }
-    public static var previewFollowUpNote: String { self.t("This follow-up question appears after the reader answers the previous question.", "שאלת המשך זו מופיעה לאחר שהקורא עונה על השאלה הקודמת.") }
-    public static var previewWatched: String { self.t("Watched · Voting unlocked", "נצפה · ההצבעה נפתחה") }
+    public static var previewWordingNote: String { "" }
+    public static var previewPictureNote: String { "" }
+    public static var previewVideoNote: String { "" }
+    public static var previewFollowUpNote: String { "" }
+    public static var previewWatched: String { self.t("Watched · Unlocked", "נצפה · פתוח") }
 
     // Results & export
     public static var tabCompare: String { self.t("Compare", "השוואה") }
-    public static var resultsTooClose: String { self.t("Too close to call.", "צמוד מדי להכרעה.") }
+    public static var resultsTooClose: String { self.t("Too close to call", "צמוד מדי להכרעה") }
     public static var resultsConfidenceNote: String { self.t("95% confidence interval", "רווח סמך 95%") }
-    public static var resultsClearWinner: String { self.t("Clear winner · 95% confidence", "מנצח מובהק · ביטחון 95%") }
+    public static var resultsClearWinner: String { self.t("Clear winner", "מנצח מובהק") }
     public static var resultsInconclusiveBadge: String { self.t("Too close to call", "צמוד מדי להכרעה") }
     public static var resultsWinnerTag: String { self.t("★ Winner", "★ מנצח") }
     public static var resultsALeads: String { self.t("← A leads", "A מובילה ←") }
     public static var resultsBLeads: String { self.t("B leads →", "→ B מובילה") }
-    public static var resultsModeAbsolute: String { self.t("Absolute (pts)", "מוחלט (נק׳)") }
-    public static var resultsModeRelative: String { self.t("Relative (%)", "יחסי (%)") }
+    public static var resultsModeAbsolute: String { self.t("pts", "נק׳") }
+    public static var resultsModeRelative: String { self.t("%", "%") }
     public static var resultsSplitLabel: String { self.t("Split", "חלוקה") }
     public static var resultsRevealedShort: String { self.t("Revealed", "נחשפו") }
     public static var resultsWatchedShort: String { self.t("Watched", "נצפו") }
@@ -597,16 +597,23 @@ public enum KavenAbStrings {
 
     public static func resultsLeadsOn(winner: Character, answer: String) -> String {
         if self.isHebrew {
-            return "גרסה \(winner) מובילה ב'\(answer)'"
+            return "גרסה \(winner) מובילה · '\(answer)'"
         }
-        return "Version \(winner) leads on '\(answer)'"
+        return "Version \(winner) leads · '\(answer)'"
     }
 
     public static func resultsRelativeLift(_ pct: String, answer: String) -> String {
         if self.isHebrew {
-            return "שיפור יחסי של \(pct) ב'\(answer)'"
+            return "שיפור \(pct) · '\(answer)'"
         }
-        return "\(pct) relative lift on '\(answer)'"
+        return "\(pct) lift · '\(answer)'"
+    }
+
+    public static func resultsCiRange(low: String, high: String) -> String {
+        if self.isHebrew {
+            return "רווח סמך 95% · \(low) עד \(high) נק׳"
+        }
+        return "95% CI · \(low) to \(high) pts"
     }
 
     public static func countryFlag(_ name: String) -> String {
@@ -643,12 +650,7 @@ public enum KavenAbStrings {
     }
 
     public static func previewPost(questionCount: Int, versionCount: Int) -> String {
-        if questionCount > 1 {
-            return self.isHebrew
-                ? "פרסם \(questionCount) שאלות × \(versionCount) גרסאות"
-                : "Post \(questionCount) questions × \(versionCount) versions"
-        }
-        return self.isHebrew ? "פרסם \(versionCount) גרסאות" : "Post \(versionCount) versions"
+        return self.isHebrew ? "פרסם" : "Post"
     }
 
     public static func versionDisplayName(_ version: Character) -> String {
@@ -666,9 +668,9 @@ public enum KavenAbStrings {
 
     public static func resultsTooCloseSub(diff: String, answer: String, low: String, high: String) -> String {
         if self.isHebrew {
-            return "הפרש \(diff) נק׳ ב'\(answer)' (טווח 95%: \(low) עד \(high))."
+            return "\(diff) נק׳ · '\(answer)'"
         }
-        return "Difference \(diff) pts on '\(answer)' (95% range \(low) to \(high))."
+        return "\(diff) pts · '\(answer)'"
     }
 
     public static func resultsVersionsMeta(testLabel: String, versionCount: Int, votes: String) -> String {
@@ -717,24 +719,24 @@ public enum KavenAbStrings {
     public static func posted(versionCount: Int, seenVersion: Character) -> String {
         if seenVersion == KavenAbTag.versionNeutral {
             return self.isHebrew
-                ? "פורסמו \(versionCount) גרסאות. חשבון זה רואה את הגרסה הניטרלית."
-                : "Posted \(versionCount) versions. This account sees the neutral version."
+                ? "מבחן A/B פורסם · צופה בניטרלית"
+                : "A/B test posted · Viewing Neutral"
         } else {
             return self.isHebrew
-                ? "פורסמו \(versionCount) גרסאות. חשבון זה רואה את גרסה \(seenVersion)."
-                : "Posted \(versionCount) versions. This account sees version \(seenVersion)."
+                ? "מבחן A/B פורסם · צופה ב-\(seenVersion)"
+                : "A/B test posted · Viewing \(seenVersion)"
         }
     }
 
     public static func postedMulti(questionCount: Int, versionCount: Int, seenVersion: Character) -> String {
         if seenVersion == KavenAbTag.versionNeutral {
             return self.isHebrew
-                ? "פורסמו \(questionCount) שאלות × \(versionCount) גרסאות. חשבון זה רואה את הגרסה הניטרלית."
-                : "Posted \(questionCount) questions × \(versionCount) versions. This account sees the neutral version."
+                ? "מבחן A/B פורסם (\(questionCount) שאלות) · צופה בניטרלית"
+                : "A/B test posted (\(questionCount) questions) · Viewing Neutral"
         } else {
             return self.isHebrew
-                ? "פורסמו \(questionCount) שאלות × \(versionCount) גרסאות. חשבון זה רואה את גרסה \(seenVersion)."
-                : "Posted \(questionCount) questions × \(versionCount) versions. This account sees version \(seenVersion)."
+                ? "מבחן A/B פורסם (\(questionCount) שאלות) · צופה ב-\(seenVersion)"
+                : "A/B test posted (\(questionCount) questions) · Viewing \(seenVersion)"
         }
     }
 }

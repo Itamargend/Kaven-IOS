@@ -314,12 +314,6 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         self.cardFooterLabel.numberOfLines = 0
         self.bubbleView.addSubview(self.cardFooterLabel)
 
-        self.infoNoteLabel.font = Font.regular(13.0)
-        self.infoNoteLabel.textColor = theme.list.freeTextColor
-        self.infoNoteLabel.textAlignment = .center
-        self.infoNoteLabel.numberOfLines = 0
-        self.scrollView.addSubview(self.infoNoteLabel)
-
         let postTitle = KavenAbStrings.previewPost(questionCount: self.questionCount, versionCount: self.versionCount)
         self.postButton.setTitle(postTitle, for: .normal)
         self.postButton.titleLabel?.font = Font.semibold(16.0)
@@ -413,19 +407,6 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         }
         footerParts.append(KavenAbStrings.anonymousTitle)
         self.cardFooterLabel.text = footerParts.joined(separator: " · ")
-
-        if self.selectedQuestion > 0 {
-            self.infoNoteLabel.text = KavenAbStrings.previewFollowUpNote
-        } else {
-            switch self.mode {
-            case .wording:
-                self.infoNoteLabel.text = KavenAbStrings.previewWordingNote
-            case .picture:
-                self.infoNoteLabel.text = KavenAbStrings.previewPictureNote
-            case .video:
-                self.infoNoteLabel.text = KavenAbStrings.previewVideoNote
-            }
-        }
 
         self.updateMediaContent(media: self.selectedQuestion == 0 ? activePoll.media : nil)
         self.updateMediaOverlayState()
@@ -653,11 +634,7 @@ private final class KavenPollPreviewNode: ASDisplayNode {
         let bubbleWidth = contentWidth - 24.0
         self.bubbleView.frame = CGRect(x: 12.0, y: 14.0, width: bubbleWidth, height: by)
         self.chatSurface.frame = CGRect(x: 16.0, y: y, width: contentWidth, height: by + 28.0)
-        y += by + 28.0 + 10.0
-
-        let noteSize = self.infoNoteLabel.sizeThatFits(CGSize(width: contentWidth - 16.0, height: 80.0))
-        self.infoNoteLabel.frame = CGRect(x: 24.0, y: y, width: contentWidth - 16.0, height: noteSize.height)
-        y += noteSize.height + 16.0
+        y += by + 28.0 + 16.0
 
         self.scrollView.contentSize = CGSize(width: sheetWidth, height: y)
 

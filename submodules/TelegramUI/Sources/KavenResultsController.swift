@@ -554,16 +554,17 @@ final class KavenResultsController: ViewController {
                 high: KavenAbResults.formatSignedPts(gap.highPts)
             )
         }
-        calloutStack.addArrangedSubview(self.makeLabel(leadSubtitle, size: 13.5, weight: .semibold, color: subColor))
-        calloutStack.addArrangedSubview(self.makeLabel(KavenAbResults.formatHeadline(gap), size: 14.5, weight: .regular, color: textColor))
+        let leadLabel = self.makeLabel(leadSubtitle, size: 14.0, weight: .semibold, color: textColor)
+        calloutStack.addArrangedSubview(leadLabel)
 
         let gapView = KavenGapIntervalView(gap: gap, mutedColor: subColor)
         gapView.heightAnchor.constraint(equalToConstant: 64.0).isActive = true
         self.animatableViews.append(gapView)
         calloutStack.addArrangedSubview(gapView)
-        calloutStack.setCustomSpacing(10.0, after: calloutStack.arrangedSubviews[calloutStack.arrangedSubviews.count - 2])
+        calloutStack.setCustomSpacing(10.0, after: leadLabel)
 
-        let ciNote = self.makeLabel(KavenAbStrings.resultsConfidenceNote, size: 11.0, weight: .regular, color: subColor)
+        let ciNote = self.makeLabel(KavenAbResults.formatCiRange(gap), size: 11.5, weight: .regular, color: subColor)
+        ciNote.font = UIFont.monospacedDigitSystemFont(ofSize: 11.5, weight: .regular)
         ciNote.textAlignment = .center
         calloutStack.addArrangedSubview(ciNote)
 
@@ -640,8 +641,9 @@ final class KavenResultsController: ViewController {
         // 5. Interactive Scrubbable 24h Votes-Over-Time Area-Line Chart
         let (chartCard, chartStack) = self.makeCard()
         chartStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsOverTime))
-        let hudLabel = self.makeLabel(KavenAbStrings.resultsScrubHint, size: 12.5, weight: .regular, color: subColor)
-        hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+        let hudLabel = self.makeLabel("", size: 12.5, weight: .semibold, color: textColor)
+        hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
+        hudLabel.isHidden = true
         chartStack.addArrangedSubview(hudLabel)
 
         let chart = KavenOverTimeChartView(
@@ -657,13 +659,13 @@ final class KavenResultsController: ViewController {
                         let v = idx < vs.cumulative24h.count ? vs.cumulative24h[idx] : vs.totalVotes
                         return "\(vs.version) \(KavenAbResults.formatInt(v))"
                     }.joined(separator: "  ·  ")
+                    hudLabel.isHidden = false
                     hudLabel.text = "\(hour)h  ·  \(parts)"
                     hudLabel.textColor = textColor
                     hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
                 } else {
-                    hudLabel.text = KavenAbStrings.resultsScrubHint
-                    hudLabel.textColor = subColor
-                    hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+                    hudLabel.text = ""
+                    hudLabel.isHidden = true
                 }
             }
         )
@@ -801,8 +803,9 @@ final class KavenResultsController: ViewController {
         // Interactive chart
         let (chartCard, chartStack) = self.makeCard()
         chartStack.addArrangedSubview(self.makeSectionHeader(KavenAbStrings.resultsOverTime))
-        let hudLabel = self.makeLabel(KavenAbStrings.resultsScrubHint, size: 12.5, weight: .regular, color: subColor)
-        hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+        let hudLabel = self.makeLabel("", size: 12.5, weight: .semibold, color: textColor)
+        hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
+        hudLabel.isHidden = true
         chartStack.addArrangedSubview(hudLabel)
         let chart = KavenOverTimeChartView(
             versions: [vs],
@@ -813,13 +816,13 @@ final class KavenResultsController: ViewController {
                 guard let hudLabel else { return }
                 if let idx = stepIdx {
                     let v = idx < vs.cumulative24h.count ? vs.cumulative24h[idx] : vs.totalVotes
+                    hudLabel.isHidden = false
                     hudLabel.text = "\(idx * 2)h  ·  \(vs.version) \(KavenAbResults.formatInt(v))"
                     hudLabel.textColor = textColor
                     hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .semibold)
                 } else {
-                    hudLabel.text = KavenAbStrings.resultsScrubHint
-                    hudLabel.textColor = subColor
-                    hudLabel.font = UIFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .regular)
+                    hudLabel.text = ""
+                    hudLabel.isHidden = true
                 }
             }
         )
