@@ -43,6 +43,7 @@ enum KavenAbResults {
         let seenPct: Double
         let answers: [AnswerStat]
         let cumulative24h: [Int]
+        let sourceMessage: EngineMessage?
     }
 
     struct GapStat {
@@ -53,8 +54,17 @@ enum KavenAbResults {
         let diffPts: Double
         let lowPts: Double
         let highPts: Double
+        let relativeLiftPct: Double
+        let winnerRelativeLiftPct: Double
         var significant: Bool {
             return self.lowPts > 0.0 || self.highPts < 0.0
+        }
+
+        func displayDelta(relative: Bool) -> Double {
+            if relative {
+                return self.significant ? abs(self.winnerRelativeLiftPct) : self.relativeLiftPct
+            }
+            return self.significant ? abs(self.diffPts) : self.diffPts
         }
     }
 
@@ -113,6 +123,7 @@ enum KavenAbResults {
         let realVotes: [Int]
         let testType: TestType
         let dateSec: Int64
+        let sourceMessage: EngineMessage
     }
 
     private struct LocalEvent {
@@ -183,14 +194,14 @@ enum KavenAbResults {
         return engine.data.get(EngineDataMap(candidateIds.map(TelegramEngine.EngineData.Item.Messages.Message.init(id:))))
         |> map { found -> Report? in
             var byQuestion: [Int: [Character: RawPoll]] = [:]
-            if let anchorRaw = self.extractRawPoll(message: anchorMessage._asMessage(), tag: anchorTag) {
+            if let anchorRaw = self.extractRawPoll(engineMessage: anchorMessage, tag: anchorTag) {
                 byQuestion[anchorRaw.questionIndex, default: [:]][anchorRaw.version] = anchorRaw
             }
             for id in candidateIds {
                 guard let msg = found[id] ?? nil else { continue }
                 let rawMsg = msg._asMessage()
                 guard let tag = KavenAbPolls.tag(of: rawMsg), tag.groupId == anchorTag.groupId else { continue }
-                if let rp = self.extractRawPoll(message: rawMsg, tag: tag) {
+                if let rp = self.extractRawPoll(engineMessage: msg, tag: tag) {
                     byQuestion[rp.questionIndex, default: [:]][rp.version] = rp
                 }
             }
@@ -206,7 +217,8 @@ enum KavenAbResults {
         }
     }
 
-    private static func extractRawPoll(message: EngineRawMessage, tag: KavenAbTag) -> RawPoll? {
+    private static func extractRawPoll(engineMessage: EngineMessage, tag: KavenAbTag) -> RawPoll? {
+        let message = engineMessage._asMessage()
         guard let poll = KavenAbPolls.poll(of: message), !poll.options.isEmpty else {
             return nil
         }
@@ -240,7 +252,8 @@ enum KavenAbResults {
             answerTexts: texts,
             realVotes: realVotes,
             testType: testType,
-            dateSec: Int64(message.timestamp)
+            dateSec: Int64(message.timestamp),
+            sourceMessage: engineMessage
         )
     }
 
@@ -401,7 +414,8 @@ enum KavenAbResults {
                     seenCount: seenCount,
                     seenPct: seenPct,
                     answers: answerStats,
-                    cumulative24h: curve
+                    cumulative24h: curve,
+                    sourceMessage: raw?.sourceMessage
                 ))
 
                 let sampleCount = 120
@@ -533,6 +547,13 @@ enum KavenAbResults {
         let seR = right.totalVotes > 0 ? pR * (1.0 - pR) / Double(right.totalVotes) : 0.0
         let diff = (pL - pR) * 100.0
         let margin = self.z95 * sqrt(seL + seR) * 100.0
+        let relLift = pR > 0.0001 ? ((pL - pR) / pR) * 100.0 : 0.0
+        let winnerRelLift: Double
+        if diff >= 0.0 {
+            winnerRelLift = pR > 0.0001 ? ((pL - pR) / pR) * 100.0 : 0.0
+        } else {
+            winnerRelLift = pL > 0.0001 ? ((pR - pL) / pL) * 100.0 : 0.0
+        }
         return GapStat(
             leftVersion: left.version,
             rightVersion: right.version,
@@ -540,8 +561,14 @@ enum KavenAbResults {
             answerText: aLeft.text,
             diffPts: diff,
             lowPts: diff - margin,
-            highPts: diff + margin
+            highPts: diff + margin,
+            relativeLiftPct: relLift,
+            winnerRelativeLiftPct: winnerRelLift
         )
+    }
+
+    static func formatSignedPct(_ pct: Double) -> String {
+        return String(format: "%+.1f%%", pct)
     }
 
     // MARK: Formatting
@@ -876,38 +903,58 @@ enum KavenAbResults {
             (qTitle as NSString).draw(in: CGRect(x: pad, y: y, width: innerW, height: ceil(titleRect.height)), withAttributes: titleAttrs)
             y += ceil(titleRect.height) + 26.0
 
-            // Headline callout box
+            // Status pill + big hero delta + headline + Forest Plot callout box
+            let accentCol = qr.primaryGap.significant ? (qr.primaryGap.diffPts > 0.0 ? colorB : colorA) : UIColor(red: 0.482, green: 0.529, blue: 0.580, alpha: 1.0)
+            let statusText = qr.primaryGap.significant
+                ? "✓  \(KavenAbStrings.resultsClearWinner)"
+                : "≈  \(KavenAbStrings.resultsInconclusiveBadge)"
+            let bigDelta = String(format: "%+.1f pts", qr.primaryGap.displayDelta(relative: false))
             let headline = self.formatHeadline(qr.primaryGap)
             let headAttrs: [NSAttributedString.Key: Any] = [
-                .font: UIFont.systemFont(ofSize: 34.0, weight: .bold),
+                .font: UIFont.systemFont(ofSize: 30.0, weight: .bold),
                 .foregroundColor: ink
             ]
             let headRect = (headline as NSString).boundingRect(
-                with: CGSize(width: innerW - 64.0, height: 160.0),
+                with: CGSize(width: innerW - 64.0, height: 150.0),
                 options: [.usesLineFragmentOrigin, .usesFontLeading],
                 attributes: headAttrs,
                 context: nil
             )
-            let calloutH = ceil(headRect.height) + 116.0
+            let calloutH = ceil(headRect.height) + 216.0
             let calloutPath = UIBezierPath(roundedRect: CGRect(x: pad, y: y, width: innerW, height: calloutH), cornerRadius: 24.0)
-            let calloutTint = qr.primaryGap.significant
-                ? UIColor(red: 0.925, green: 0.973, blue: 0.945, alpha: 1.0)
-                : UIColor(red: 0.949, green: 0.957, blue: 0.969, alpha: 1.0)
-            calloutTint.setFill()
+            accentCol.withAlphaComponent(0.09).setFill()
             calloutPath.fill()
+
+            let pillAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 22.0, weight: .bold),
+                .foregroundColor: accentCol
+            ]
+            let pillSize = (statusText as NSString).size(withAttributes: pillAttrs)
+            let pillRect = CGRect(x: pad + 32.0, y: y + 24.0, width: pillSize.width + 34.0, height: 42.0)
+            accentCol.withAlphaComponent(0.16).setFill()
+            UIBezierPath(roundedRect: pillRect, cornerRadius: 21.0).fill()
+            (statusText as NSString).draw(at: CGPoint(x: pillRect.minX + 17.0, y: pillRect.minY + 8.0), withAttributes: pillAttrs)
+
+            let deltaAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.monospacedDigitSystemFont(ofSize: 52.0, weight: .bold),
+                .foregroundColor: accentCol
+            ]
+            (bigDelta as NSString).draw(at: CGPoint(x: pad + 32.0, y: y + 76.0), withAttributes: deltaAttrs)
+
             (headline as NSString).draw(
-                in: CGRect(x: pad + 32.0, y: y + 26.0, width: innerW - 64.0, height: ceil(headRect.height)),
+                in: CGRect(x: pad + 32.0, y: y + 144.0, width: innerW - 64.0, height: ceil(headRect.height)),
                 withAttributes: headAttrs
             )
 
-            // 95% confidence interval bar
+            // Statsig/Eppo-style Forest Plot 95% confidence interval bar
             let barLeft = pad + 44.0
             let barRight = size.width - pad - 44.0
-            let barY = y + ceil(headRect.height) + 68.0
+            let barY = y + ceil(headRect.height) + 174.0
             let maxAbs = max(15.0, ceil(max(abs(qr.primaryGap.lowPts), abs(qr.primaryGap.highPts)) / 5.0) * 5.0)
             cg.setLineCap(.round)
             cg.setStrokeColor(UIColor(red: 0.835, green: 0.867, blue: 0.898, alpha: 1.0).cgColor)
             cg.setLineWidth(8.0)
+            cg.setLineDash(phase: 0.0, lengths: [])
             cg.move(to: CGPoint(x: barLeft, y: barY))
             cg.addLine(to: CGPoint(x: barRight, y: barY))
             cg.strokePath()
@@ -915,23 +962,46 @@ enum KavenAbResults {
             let zeroX = (barLeft + barRight) / 2.0
             cg.setStrokeColor(UIColor(red: 0.482, green: 0.529, blue: 0.580, alpha: 1.0).cgColor)
             cg.setLineWidth(3.0)
-            cg.move(to: CGPoint(x: zeroX, y: barY - 16.0))
-            cg.addLine(to: CGPoint(x: zeroX, y: barY + 16.0))
+            cg.setLineDash(phase: 0.0, lengths: [8.0, 6.0])
+            cg.move(to: CGPoint(x: zeroX, y: barY - 18.0))
+            cg.addLine(to: CGPoint(x: zeroX, y: barY + 18.0))
             cg.strokePath()
+            cg.setLineDash(phase: 0.0, lengths: [])
 
             let halfSpan = (barRight - barLeft) / 2.0
             let loX = zeroX + CGFloat(qr.primaryGap.lowPts / maxAbs) * halfSpan
             let hiX = zeroX + CGFloat(qr.primaryGap.highPts / maxAbs) * halfSpan
             let ptX = zeroX + CGFloat(qr.primaryGap.diffPts / maxAbs) * halfSpan
-            let ciColor = qr.primaryGap.significant ? (qr.primaryGap.diffPts > 0 ? colorB : colorA) : colorN
+            let ciColor = accentCol
+            ciColor.withAlphaComponent(0.24).setFill()
+            UIBezierPath(roundedRect: CGRect(x: min(loX, hiX), y: barY - 12.0, width: max(8.0, abs(hiX - loX)), height: 24.0), cornerRadius: 12.0).fill()
+
             cg.setStrokeColor(ciColor.cgColor)
-            cg.setLineWidth(16.0)
+            cg.setLineWidth(6.0)
             cg.move(to: CGPoint(x: loX, y: barY))
             cg.addLine(to: CGPoint(x: hiX, y: barY))
+            cg.move(to: CGPoint(x: loX, y: barY - 14.0))
+            cg.addLine(to: CGPoint(x: loX, y: barY + 14.0))
+            cg.move(to: CGPoint(x: hiX, y: barY - 14.0))
+            cg.addLine(to: CGPoint(x: hiX, y: barY + 14.0))
             cg.strokePath()
+
+            ciColor.withAlphaComponent(0.25).setFill()
+            cg.fillEllipse(in: CGRect(x: ptX - 20.0, y: barY - 20.0, width: 40.0, height: 40.0))
             ciColor.setFill()
-            cg.fillEllipse(in: CGRect(x: ptX - 13.0, y: barY - 13.0, width: 26.0, height: 26.0))
-            y += calloutH + 34.0
+            cg.fillEllipse(in: CGRect(x: ptX - 12.0, y: barY - 12.0, width: 24.0, height: 24.0))
+
+            let smallAxisAttrs: [NSAttributedString.Key: Any] = [
+                .font: UIFont.systemFont(ofSize: 19.0, weight: .semibold),
+                .foregroundColor: muted
+            ]
+            (KavenAbStrings.resultsALeads as NSString).draw(at: CGPoint(x: barLeft, y: barY + 18.0), withAttributes: smallAxisAttrs)
+            let zeroLblSize = ("0" as NSString).size(withAttributes: smallAxisAttrs)
+            ("0" as NSString).draw(at: CGPoint(x: zeroX - zeroLblSize.width * 0.5, y: barY + 18.0), withAttributes: smallAxisAttrs)
+            let bLeadsSize = (KavenAbStrings.resultsBLeads as NSString).size(withAttributes: smallAxisAttrs)
+            (KavenAbStrings.resultsBLeads as NSString).draw(at: CGPoint(x: barRight - bLeadsSize.width, y: barY + 18.0), withAttributes: smallAxisAttrs)
+
+            y += calloutH + 30.0
 
             // Legend row
             let legAttrs: [NSAttributedString.Key: Any] = [
