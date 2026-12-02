@@ -279,7 +279,7 @@ final class ComposePollScreenComponent: Component {
         private let kavenGroupId: String = KavenAbTag.newGroupId()
         private let kavenVersionsToggleSection = ComponentView<Empty>()
         private let kavenModeControl = ComponentView<Empty>()
-        private let kavenVersionsSection = ComponentView<Empty>()
+        private let kavenModeHint = ComponentView<Empty>()
         private let kavenVersionBInputState = TextFieldComponent.ExternalState()
         private let kavenVersionBFieldTag = NSObject()
         private var kavenVersionBMedia: AttachedMedia?
@@ -1174,7 +1174,7 @@ final class ComposePollScreenComponent: Component {
                 }
             }
             if self.kavenVersionsOn && self.kavenTestMode == .wording {
-                if let textInputView = self.kavenVersionsSection.findTaggedView(tag: self.kavenVersionBFieldTag) as? ListComposePollOptionComponent.View {
+                if let textInputView = self.pollTextSection.findTaggedView(tag: self.kavenVersionBFieldTag) as? ListComposePollOptionComponent.View {
                     textInputStates.append((textInputView, self.kavenVersionBInputState))
                 }
             }
@@ -1915,7 +1915,90 @@ final class ComposePollScreenComponent: Component {
             var contentHeight: CGFloat = 0.0
             contentHeight += environment.navigationHeight
             contentHeight += topInset
-            
+
+            // Kaven: when A/B Test is toggled on in a channel, show the [Wording | Picture | Video] mode pill
+            // and 1-line explainer right at the top of the sheet, immediately above the Question card.
+            if isChannel {
+                let kavenModeSize = self.kavenModeControl.update(
+                    transition: transition,
+                    component: AnyComponent(SegmentControlComponent(
+                        theme: SegmentControlComponent.Theme(theme: theme),
+                        items: [
+                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.wording), title: KavenAbStrings.modeWording),
+                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.picture), title: KavenAbStrings.modePicture),
+                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.video), title: KavenAbStrings.modeVideo)
+                        ],
+                        selectedId: AnyHashable(self.kavenTestMode),
+                        fillWidth: true,
+                        action: { [weak self] id in
+                            guard let self, let mode = id.base as? KavenTestMode, mode != self.kavenTestMode else {
+                                return
+                            }
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            self.deactivateInput()
+                            self.kavenTestMode = mode
+                            self.state?.updated(transition: .spring(duration: 0.35))
+                        }
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 36.0)
+                )
+                let kavenModeFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: kavenModeSize)
+                if let kavenModeView = self.kavenModeControl.view {
+                    if kavenModeView.superview == nil {
+                        self.scrollView.addSubview(kavenModeView)
+                        self.kavenModeControl.parentState = state
+                    }
+                    transition.setFrame(view: kavenModeView, frame: kavenModeFrame)
+                    transition.setAlpha(view: kavenModeView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
+                    kavenModeView.isUserInteractionEnabled = self.kavenVersionsOn
+                }
+
+                let modeHintText: String
+                switch self.kavenTestMode {
+                case .wording:
+                    modeHintText = KavenAbStrings.modeHintWording
+                case .picture:
+                    modeHintText = KavenAbStrings.modeHintPicture
+                case .video:
+                    modeHintText = KavenAbStrings.modeHintVideo
+                }
+                let kavenModeHintSize = self.kavenModeHint.update(
+                    transition: transition,
+                    component: AnyComponent(MultilineTextComponent(
+                        text: .plain(NSAttributedString(
+                            string: modeHintText,
+                            font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
+                            textColor: theme.list.freeTextColor
+                        )),
+                        horizontalAlignment: .center,
+                        maximumNumberOfLines: 2
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset - 16.0, height: 100.0)
+                )
+                let kavenModeHintFrame = CGRect(
+                    origin: CGPoint(
+                        x: floor(bandCenterX - kavenModeHintSize.width * 0.5),
+                        y: contentHeight + kavenModeSize.height + 8.0
+                    ),
+                    size: kavenModeHintSize
+                )
+                if let kavenModeHintView = self.kavenModeHint.view {
+                    if kavenModeHintView.superview == nil {
+                        self.scrollView.addSubview(kavenModeHintView)
+                        self.kavenModeHint.parentState = state
+                    }
+                    transition.setFrame(view: kavenModeHintView, frame: kavenModeHintFrame)
+                    transition.setAlpha(view: kavenModeHintView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
+                    kavenModeHintView.isUserInteractionEnabled = false
+                }
+
+                if self.kavenVersionsOn {
+                    contentHeight += kavenModeSize.height + 8.0 + kavenModeHintSize.height + 18.0
+                }
+            }
+
             var pollTextSectionItems: [AnyComponentWithIdentity<Empty>] = []
             pollTextSectionItems.append(AnyComponentWithIdentity(id: 0, component: AnyComponent(ListComposePollOptionComponent(
                 externalState: self.pollTextInputState,
@@ -1948,42 +2031,168 @@ final class ComposePollScreenComponent: Component {
                 tag: self.pollTextFieldTag
             ))))
             self.resetPollText = nil
-            
-            var pollDescriptionAttachment: ListComposePollOptionComponent.Attachment
-            pollDescriptionAttachment = .init(media: self.pollDescriptionMedia?.media, progress: self.pollDescriptionMedia?.progress, alwaysDisplayAttachButton: true)
-            
-            pollTextSectionItems.append(AnyComponentWithIdentity(id: 1, component: AnyComponent(ListComposePollOptionComponent(
-                externalState: self.pollDescriptionInputState,
-                context: component.context,
-                theme: theme,
-                strings: environment.strings,
-                resetText: nil,
-                assumeIsEditing: self.inputMediaNodeTargetTag === self.pollDescriptionFieldTag,
-                characterLimit: 1024,
-                attachment: pollDescriptionAttachment,
-                emptyLineHandling: .allowed,
-                returnKeyType: .default,
-                backspaceKeyAction: nil,
-                selection: nil,
-                inputMode: self.currentInputMode,
-                toggleInputMode: { [weak self] in
-                    guard let self else {
-                        return
+
+            let pollTextHeaderTitle: String
+            let pollTextFooterText: String?
+            if isChannel && self.kavenVersionsOn {
+                switch self.kavenTestMode {
+                case .wording:
+                    pollTextHeaderTitle = KavenAbStrings.questionHeaderWording
+                    pollTextFooterText = KavenAbStrings.versionsFooterWording
+                    pollTextSectionItems.append(AnyComponentWithIdentity(id: "wordingB", component: AnyComponent(ListComposePollOptionComponent(
+                        externalState: self.kavenVersionBInputState,
+                        context: component.context,
+                        theme: theme,
+                        strings: environment.strings,
+                        resetText: nil,
+                        assumeIsEditing: self.inputMediaNodeTargetTag === self.kavenVersionBFieldTag,
+                        characterLimit: component.initialData.maxPollTextLength,
+                        attachment: nil,
+                        emptyLineHandling: .allowed,
+                        returnKeyType: .default,
+                        backspaceKeyAction: nil,
+                        selection: nil,
+                        inputMode: self.currentInputMode,
+                        toggleInputMode: { [weak self] in
+                            guard let self else {
+                                return
+                            }
+                            switch self.currentInputMode {
+                            case .keyboard:
+                                self.currentInputMode = .emoji
+                            case .emoji:
+                                self.currentInputMode = .keyboard
+                            }
+                            self.state?.updated(transition: .spring(duration: 0.4))
+                        },
+                        attachAction: nil,
+                        tag: self.kavenVersionBFieldTag
+                    ))))
+                case .picture, .video:
+                    let isVideo = self.kavenTestMode == .video
+                    pollTextHeaderTitle = KavenAbStrings.questionHeaderShared
+                    pollTextFooterText = isVideo ? KavenAbStrings.versionsFooterVideo : KavenAbStrings.versionsFooterPicture
+                    let rows: [(String, String, UIColor, String, Bool, MediaAttachSubject, AttachedMedia?)] = [
+                        (
+                            "mediaA",
+                            "A",
+                            UIColor(rgb: 0x2AABEE),
+                            isVideo ? KavenAbStrings.versionAVideo : KavenAbStrings.versionAPicture,
+                            false,
+                            .description,
+                            self.kavenMediaForCurrentMode(self.pollDescriptionMedia)
+                        ),
+                        (
+                            "mediaB",
+                            "B",
+                            UIColor(rgb: 0x2ECC71),
+                            isVideo ? KavenAbStrings.versionBVideo : KavenAbStrings.versionBPicture,
+                            false,
+                            .kavenVersionB,
+                            self.kavenMediaForCurrentMode(self.kavenVersionBMedia)
+                        ),
+                        (
+                            "mediaN",
+                            "N",
+                            UIColor(rgb: 0x8E99A4),
+                            isVideo ? KavenAbStrings.neutralVideo : KavenAbStrings.neutralPicture,
+                            true,
+                            .kavenNeutral,
+                            self.kavenMediaForCurrentMode(self.kavenNeutralMedia)
+                        )
+                    ]
+                    for (rowId, badgeLetter, badgeColor, rowTitle, optional, subject, attached) in rows {
+                        let subtitle: String
+                        if let attached {
+                            if attached.progress != nil {
+                                subtitle = KavenAbStrings.uploading
+                            } else {
+                                subtitle = isVideo ? KavenAbStrings.videoSelected : KavenAbStrings.pictureSelected
+                            }
+                        } else if optional {
+                            subtitle = isVideo ? KavenAbStrings.pickVideoOptional : KavenAbStrings.pickPictureOptional
+                        } else {
+                            subtitle = isVideo ? KavenAbStrings.pickVideo : KavenAbStrings.pickPicture
+                        }
+                        pollTextSectionItems.append(AnyComponentWithIdentity(id: rowId, component: AnyComponent(ListActionItemComponent(
+                            theme: theme,
+                            style: .glass,
+                            title: AnyComponent(VStack([
+                                AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
+                                    text: .plain(NSAttributedString(
+                                        string: rowTitle,
+                                        font: Font.semibold(presentationData.listsFontSize.baseDisplaySize * 15.5 / 17.0),
+                                        textColor: theme.list.itemPrimaryTextColor
+                                    )),
+                                    maximumNumberOfLines: 1
+                                ))),
+                                AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
+                                    text: .plain(NSAttributedString(
+                                        string: subtitle,
+                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
+                                        textColor: theme.list.itemSecondaryTextColor
+                                    )),
+                                    maximumNumberOfLines: 1
+                                )))
+                            ], alignment: .left, spacing: 2.0)),
+                            verticalAlignment: .middle,
+                            contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
+                            leftIcon: .custom(AnyComponentWithIdentity(id: rowId, component: AnyComponent(KavenVersionBadgeComponent(
+                                letter: badgeLetter,
+                                color: badgeColor
+                            ))), false),
+                            icon: ListActionItemComponent.Icon(component: AnyComponentWithIdentity(id: 0, component: AnyComponent(KavenMediaThumbComponent(
+                                context: component.context,
+                                theme: theme,
+                                media: attached?.media,
+                                progress: attached?.progress
+                            )))),
+                            accessory: .none,
+                            action: { [weak self] _ in
+                                self?.openAttachedMedia(subject: subject)
+                            }
+                        ))))
                     }
-                    switch self.currentInputMode {
-                    case .keyboard:
-                        self.currentInputMode = .emoji
-                    case .emoji:
-                        self.currentInputMode = .keyboard
-                    }
-                    self.state?.updated(transition: .spring(duration: 0.4))
-                },
-                attachAction: { [weak self] in
-                    self?.openAttachedMedia(subject: .description)
-                },
-                tag: self.pollDescriptionFieldTag
-            ))))
-            
+                }
+            } else {
+                pollTextHeaderTitle = environment.strings.CreatePoll_TextHeader
+                pollTextFooterText = nil
+                var pollDescriptionAttachment: ListComposePollOptionComponent.Attachment
+                pollDescriptionAttachment = .init(media: self.pollDescriptionMedia?.media, progress: self.pollDescriptionMedia?.progress, alwaysDisplayAttachButton: true)
+
+                pollTextSectionItems.append(AnyComponentWithIdentity(id: 1, component: AnyComponent(ListComposePollOptionComponent(
+                    externalState: self.pollDescriptionInputState,
+                    context: component.context,
+                    theme: theme,
+                    strings: environment.strings,
+                    resetText: nil,
+                    assumeIsEditing: self.inputMediaNodeTargetTag === self.pollDescriptionFieldTag,
+                    characterLimit: 1024,
+                    attachment: pollDescriptionAttachment,
+                    emptyLineHandling: .allowed,
+                    returnKeyType: .default,
+                    backspaceKeyAction: nil,
+                    selection: nil,
+                    inputMode: self.currentInputMode,
+                    toggleInputMode: { [weak self] in
+                        guard let self else {
+                            return
+                        }
+                        switch self.currentInputMode {
+                        case .keyboard:
+                            self.currentInputMode = .emoji
+                        case .emoji:
+                            self.currentInputMode = .keyboard
+                        }
+                        self.state?.updated(transition: .spring(duration: 0.4))
+                    },
+                    attachAction: { [weak self] in
+                        self?.openAttachedMedia(subject: .description)
+                    },
+                    tag: self.pollDescriptionFieldTag
+                ))))
+            }
+
             let pollTextSectionSize = self.pollTextSection.update(
                 transition: transition,
                 component: AnyComponent(ListSectionComponent(
@@ -1991,13 +2200,22 @@ final class ComposePollScreenComponent: Component {
                     style: .glass,
                     header: AnyComponent(MultilineTextComponent(
                         text: .plain(NSAttributedString(
-                            string: environment.strings.CreatePoll_TextHeader,
+                            string: pollTextHeaderTitle,
                             font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
                             textColor: theme.list.freeTextColor
                         )),
                         maximumNumberOfLines: 0
                     )),
-                    footer: nil,
+                    footer: pollTextFooterText.map { footerString in
+                        AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(
+                                string: footerString,
+                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
+                                textColor: theme.list.freeTextColor
+                            )),
+                            maximumNumberOfLines: 0
+                        ))
+                    },
                     items: pollTextSectionItems
                 )),
                 environment: {},
@@ -2010,9 +2228,15 @@ final class ComposePollScreenComponent: Component {
                     self.pollTextSection.parentState = state
                 }
                 transition.setFrame(view: pollTextSectionView, frame: pollTextSectionFrame)
-                
+
                 if let itemView = pollTextSectionView.itemView(id: 0) as? ListComposePollOptionComponent.View {
-                    itemView.updateCustomPlaceholder(value: environment.strings.CreatePoll_TextPlaceholder, size: itemView.bounds.size, transition: .immediate)
+                    let qPlaceholder = (isChannel && self.kavenVersionsOn && self.kavenTestMode == .wording)
+                        ? KavenAbStrings.versionAWordingPlaceholder
+                        : environment.strings.CreatePoll_TextPlaceholder
+                    itemView.updateCustomPlaceholder(value: qPlaceholder, size: itemView.bounds.size, transition: .immediate)
+                }
+                if let itemView = pollTextSectionView.itemView(id: "wordingB") as? ListComposePollOptionComponent.View {
+                    itemView.updateCustomPlaceholder(value: KavenAbStrings.versionBWordingPlaceholder, size: itemView.bounds.size, transition: .immediate)
                 }
                 if let itemView = pollTextSectionView.itemView(id: 1) as? ListComposePollOptionComponent.View {
                     itemView.updateCustomPlaceholder(value: environment.strings.CreatePoll_DescriptionPlaceholder, size: itemView.bounds.size, transition: .immediate)
@@ -2359,274 +2583,8 @@ final class ComposePollScreenComponent: Component {
             contentHeight += sectionSpacing
                         
             if isChannel {
-                // Kaven: the Versions switch sits first under Settings in a channel, with what changes and each
-                // version expanding immediately below it (see KAVEN.md).
-                let kavenVersionsToggleSectionSize = self.kavenVersionsToggleSection.update(
-                    transition: transition,
-                    component: AnyComponent(ListSectionComponent(
-                        theme: theme,
-                        style: .glass,
-                        header: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(
-                                string: environment.strings.CreatePoll_SettingsTitle,
-                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
-                                textColor: theme.list.freeTextColor
-                            )),
-                            maximumNumberOfLines: 0
-                        )),
-                        footer: nil,
-                        items: [
-                            AnyComponentWithIdentity(id: "kavenVersions", component: AnyComponent(ListActionItemComponent(
-                                theme: theme,
-                                style: .glass,
-                                title: AnyComponent(VStack([
-                                    AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
-                                        text: .plain(NSAttributedString(
-                                            string: KavenAbStrings.versions,
-                                            font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
-                                            textColor: theme.list.itemPrimaryTextColor
-                                        )),
-                                        maximumNumberOfLines: 2
-                                    ))),
-                                    AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
-                                        text: .plain(NSAttributedString(
-                                            string: KavenAbStrings.versionsInfo,
-                                            font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
-                                            textColor: theme.list.itemSecondaryTextColor
-                                        )),
-                                        maximumNumberOfLines: 3,
-                                        lineSpacing: 0.1
-                                    )))
-                                ], alignment: .left, spacing: 4.0)),
-                                verticalAlignment: .middle,
-                                contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
-                                leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
-                                    Image(image: self.cachedKavenVersionsIcon, size: CGSize(width: 30.0, height: 30.0))
-                                )), false),
-                                accessory: .toggle(ListActionItemComponent.Toggle(style: .regular, isOn: self.kavenVersionsOn, action: { [weak self] _ in
-                                    guard let self else {
-                                        return
-                                    }
-                                    self.kavenVersionsOn = !self.kavenVersionsOn
-                                    if self.kavenVersionsOn {
-                                        if Self.kavenIsPicture(self.pollDescriptionMedia?.media) {
-                                            self.kavenTestMode = .picture
-                                        } else if Self.kavenIsVideo(self.pollDescriptionMedia?.media) {
-                                            self.kavenTestMode = .video
-                                        } else {
-                                            self.kavenTestMode = .wording
-                                        }
-                                        if !self.limitDuration {
-                                            self.limitDuration = true
-                                        }
-                                        self.hideResults = true
-                                    }
-                                    self.state?.updated(transition: .spring(duration: 0.4))
-                                })),
-                                action: nil
-                            )))
-                        ]
-                    )),
-                    environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
-                )
-                let kavenVersionsToggleSectionFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: kavenVersionsToggleSectionSize)
-                if let kavenVersionsToggleSectionView = self.kavenVersionsToggleSection.view {
-                    if kavenVersionsToggleSectionView.superview == nil {
-                        self.scrollView.addSubview(kavenVersionsToggleSectionView)
-                        self.kavenVersionsToggleSection.parentState = state
-                    }
-                    transition.setFrame(view: kavenVersionsToggleSectionView, frame: kavenVersionsToggleSectionFrame)
-                }
-                contentHeight += kavenVersionsToggleSectionSize.height
-
-                let kavenModeSpacing: CGFloat = 14.0
-                let kavenModeSize = self.kavenModeControl.update(
-                    transition: transition,
-                    component: AnyComponent(SegmentControlComponent(
-                        theme: SegmentControlComponent.Theme(theme: theme),
-                        items: [
-                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.wording), title: KavenAbStrings.modeWording),
-                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.picture), title: KavenAbStrings.modePicture),
-                            SegmentControlComponent.Item(id: AnyHashable(KavenTestMode.video), title: KavenAbStrings.modeVideo)
-                        ],
-                        selectedId: AnyHashable(self.kavenTestMode),
-                        fillWidth: true,
-                        action: { [weak self] id in
-                            guard let self, let mode = id.base as? KavenTestMode, mode != self.kavenTestMode else {
-                                return
-                            }
-                            self.deactivateInput()
-                            self.kavenTestMode = mode
-                            self.state?.updated(transition: .spring(duration: 0.35))
-                        }
-                    )),
-                    environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 36.0)
-                )
-                let kavenModeFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight + kavenModeSpacing), size: kavenModeSize)
-                if let kavenModeView = self.kavenModeControl.view {
-                    if kavenModeView.superview == nil {
-                        self.scrollView.addSubview(kavenModeView)
-                        self.kavenModeControl.parentState = state
-                    }
-                    transition.setFrame(view: kavenModeView, frame: kavenModeFrame)
-                    transition.setAlpha(view: kavenModeView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
-                    kavenModeView.isUserInteractionEnabled = self.kavenVersionsOn
-                }
-
-                var kavenVersionsItems: [AnyComponentWithIdentity<Empty>] = []
-                let kavenVersionsFooterText: String
-                switch self.kavenTestMode {
-                case .wording:
-                    kavenVersionsFooterText = KavenAbStrings.versionsFooterWording
-                    kavenVersionsItems.append(AnyComponentWithIdentity(id: "wordingB", component: AnyComponent(ListComposePollOptionComponent(
-                        externalState: self.kavenVersionBInputState,
-                        context: component.context,
-                        theme: theme,
-                        strings: environment.strings,
-                        resetText: nil,
-                        assumeIsEditing: self.inputMediaNodeTargetTag === self.kavenVersionBFieldTag,
-                        characterLimit: component.initialData.maxPollTextLength,
-                        attachment: nil,
-                        emptyLineHandling: .allowed,
-                        returnKeyType: .default,
-                        backspaceKeyAction: nil,
-                        selection: nil,
-                        inputMode: self.currentInputMode,
-                        toggleInputMode: { [weak self] in
-                            guard let self else {
-                                return
-                            }
-                            switch self.currentInputMode {
-                            case .keyboard:
-                                self.currentInputMode = .emoji
-                            case .emoji:
-                                self.currentInputMode = .keyboard
-                            }
-                            self.state?.updated(transition: .spring(duration: 0.4))
-                        },
-                        attachAction: nil,
-                        tag: self.kavenVersionBFieldTag
-                    ))))
-                case .picture, .video:
-                    let isVideo = self.kavenTestMode == .video
-                    kavenVersionsFooterText = isVideo ? KavenAbStrings.versionsFooterVideo : KavenAbStrings.versionsFooterPicture
-                    let rows: [(String, String, Bool, MediaAttachSubject, AttachedMedia?)] = [
-                        (
-                            "mediaA",
-                            isVideo ? KavenAbStrings.versionAVideo : KavenAbStrings.versionAPicture,
-                            false,
-                            .description,
-                            self.kavenMediaForCurrentMode(self.pollDescriptionMedia)
-                        ),
-                        (
-                            "mediaB",
-                            isVideo ? KavenAbStrings.versionBVideo : KavenAbStrings.versionBPicture,
-                            false,
-                            .kavenVersionB,
-                            self.kavenMediaForCurrentMode(self.kavenVersionBMedia)
-                        ),
-                        (
-                            "mediaN",
-                            isVideo ? KavenAbStrings.neutralVideo : KavenAbStrings.neutralPicture,
-                            true,
-                            .kavenNeutral,
-                            self.kavenMediaForCurrentMode(self.kavenNeutralMedia)
-                        )
-                    ]
-                    for (rowId, rowTitle, optional, subject, attached) in rows {
-                        let subtitle: String
-                        if let attached {
-                            if attached.progress != nil {
-                                subtitle = KavenAbStrings.uploading
-                            } else {
-                                subtitle = isVideo ? KavenAbStrings.videoSelected : KavenAbStrings.pictureSelected
-                            }
-                        } else if optional {
-                            subtitle = isVideo ? KavenAbStrings.pickVideoOptional : KavenAbStrings.pickPictureOptional
-                        } else {
-                            subtitle = isVideo ? KavenAbStrings.pickVideo : KavenAbStrings.pickPicture
-                        }
-                        kavenVersionsItems.append(AnyComponentWithIdentity(id: rowId, component: AnyComponent(ListActionItemComponent(
-                            theme: theme,
-                            style: .glass,
-                            title: AnyComponent(VStack([
-                                AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
-                                    text: .plain(NSAttributedString(
-                                        string: rowTitle,
-                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
-                                        textColor: theme.list.itemPrimaryTextColor
-                                    )),
-                                    maximumNumberOfLines: 1
-                                ))),
-                                AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
-                                    text: .plain(NSAttributedString(
-                                        string: subtitle,
-                                        font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
-                                        textColor: theme.list.itemSecondaryTextColor
-                                    )),
-                                    maximumNumberOfLines: 1
-                                )))
-                            ], alignment: .left, spacing: 3.0)),
-                            verticalAlignment: .middle,
-                            contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
-                            icon: ListActionItemComponent.Icon(component: AnyComponentWithIdentity(id: 0, component: AnyComponent(KavenMediaThumbComponent(
-                                context: component.context,
-                                theme: theme,
-                                media: attached?.media,
-                                progress: attached?.progress
-                            )))),
-                            accessory: .none,
-                            action: { [weak self] _ in
-                                self?.openAttachedMedia(subject: subject)
-                            }
-                        ))))
-                    }
-                }
-
-                let kavenVersionsSectionSize = self.kavenVersionsSection.update(
-                    transition: transition,
-                    component: AnyComponent(ListSectionComponent(
-                        theme: theme,
-                        style: .glass,
-                        header: nil,
-                        footer: AnyComponent(MultilineTextComponent(
-                            text: .plain(NSAttributedString(
-                                string: kavenVersionsFooterText,
-                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
-                                textColor: theme.list.freeTextColor
-                            )),
-                            maximumNumberOfLines: 0
-                        )),
-                        items: kavenVersionsItems
-                    )),
-                    environment: {},
-                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
-                )
-                let kavenVersionsTopSpacing: CGFloat = 12.0
-                let kavenVersionsSectionFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight + kavenModeSpacing + kavenModeSize.height + kavenVersionsTopSpacing), size: kavenVersionsSectionSize)
-                if let kavenVersionsSectionView = self.kavenVersionsSection.view as? ListSectionComponent.View {
-                    if kavenVersionsSectionView.superview == nil {
-                        self.scrollView.addSubview(kavenVersionsSectionView)
-                        self.kavenVersionsSection.parentState = state
-                    }
-                    transition.setFrame(view: kavenVersionsSectionView, frame: kavenVersionsSectionFrame)
-                    transition.setAlpha(view: kavenVersionsSectionView, alpha: self.kavenVersionsOn ? 1.0 : 0.0)
-                    kavenVersionsSectionView.isUserInteractionEnabled = self.kavenVersionsOn
-
-                    if let itemView = kavenVersionsSectionView.itemView(id: "wordingB") as? ListComposePollOptionComponent.View {
-                        itemView.updateCustomPlaceholder(value: KavenAbStrings.versionBWordingPlaceholder, size: itemView.bounds.size, transition: .immediate)
-                    }
-                }
-
-                if self.kavenVersionsOn {
-                    contentHeight += kavenModeSpacing + kavenModeSize.height + kavenVersionsTopSpacing + kavenVersionsSectionSize.height + 16.0
-                } else {
-                    contentHeight += 16.0
-                }
-
-                // Kaven: extra follow-up questions (Q2..Q10) and "+ Add question" button when Versions is on.
+                // Kaven: extra follow-up questions (Q2..Q10), "+ Add question", and "Preview A/B test"
+                // sit cleanly between Poll Options and Settings when A/B Test is on.
                 var validExtraIds = Set<Int>()
                 if self.kavenVersionsOn {
                     for (eqIdx, eq) in self.kavenExtraQuestions.enumerated() {
@@ -2859,6 +2817,100 @@ final class ComposePollScreenComponent: Component {
                 if self.kavenVersionsOn {
                     contentHeight += addQuestionSize.height + sectionSpacing
                 }
+
+                // Kaven: the A/B Test switch sits first under Settings in a channel; toggling it ON opens
+                // [Wording | Picture | Video] at the top of the sheet and smoothly scrolls there.
+                let toggleKavenVersions: () -> Void = { [weak self] in
+                    guard let self else {
+                        return
+                    }
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    self.kavenVersionsOn = !self.kavenVersionsOn
+                    let turnedOn = self.kavenVersionsOn
+                    if turnedOn {
+                        if Self.kavenIsPicture(self.pollDescriptionMedia?.media) {
+                            self.kavenTestMode = .picture
+                        } else if Self.kavenIsVideo(self.pollDescriptionMedia?.media) {
+                            self.kavenTestMode = .video
+                        } else {
+                            self.kavenTestMode = .wording
+                        }
+                        if !self.limitDuration {
+                            self.limitDuration = true
+                        }
+                        self.hideResults = true
+                    }
+                    self.state?.updated(transition: .spring(duration: 0.4))
+                    if turnedOn {
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self else { return }
+                            self.scrollView.setContentOffset(.zero, animated: true)
+                        }
+                    }
+                }
+                let kavenVersionsToggleSectionSize = self.kavenVersionsToggleSection.update(
+                    transition: transition,
+                    component: AnyComponent(ListSectionComponent(
+                        theme: theme,
+                        style: .glass,
+                        header: AnyComponent(MultilineTextComponent(
+                            text: .plain(NSAttributedString(
+                                string: environment.strings.CreatePoll_SettingsTitle,
+                                font: Font.regular(presentationData.listsFontSize.itemListBaseHeaderFontSize),
+                                textColor: theme.list.freeTextColor
+                            )),
+                            maximumNumberOfLines: 0
+                        )),
+                        footer: nil,
+                        items: [
+                            AnyComponentWithIdentity(id: "kavenVersions", component: AnyComponent(ListActionItemComponent(
+                                theme: theme,
+                                style: .glass,
+                                title: AnyComponent(VStack([
+                                    AnyComponentWithIdentity(id: AnyHashable(0), component: AnyComponent(MultilineTextComponent(
+                                        text: .plain(NSAttributedString(
+                                            string: KavenAbStrings.versions,
+                                            font: Font.regular(presentationData.listsFontSize.baseDisplaySize),
+                                            textColor: theme.list.itemPrimaryTextColor
+                                        )),
+                                        maximumNumberOfLines: 2
+                                    ))),
+                                    AnyComponentWithIdentity(id: AnyHashable(1), component: AnyComponent(MultilineTextComponent(
+                                        text: .plain(NSAttributedString(
+                                            string: KavenAbStrings.versionsInfo,
+                                            font: Font.regular(presentationData.listsFontSize.baseDisplaySize * 13.0 / 17.0),
+                                            textColor: theme.list.itemSecondaryTextColor
+                                        )),
+                                        maximumNumberOfLines: 4,
+                                        lineSpacing: 0.1
+                                    )))
+                                ], alignment: .left, spacing: 4.0)),
+                                verticalAlignment: .middle,
+                                contentInsets: UIEdgeInsets(top: 10.0, left: 0.0, bottom: 10.0, right: 0.0),
+                                leftIcon: .custom(AnyComponentWithIdentity(id: 0, component: AnyComponent(
+                                    Image(image: self.cachedKavenVersionsIcon, size: CGSize(width: 30.0, height: 30.0))
+                                )), false),
+                                accessory: .toggle(ListActionItemComponent.Toggle(style: .regular, isOn: self.kavenVersionsOn, action: { _ in
+                                    toggleKavenVersions()
+                                })),
+                                action: { _ in
+                                    toggleKavenVersions()
+                                }
+                            )))
+                        ]
+                    )),
+                    environment: {},
+                    containerSize: CGSize(width: availableSize.width - sideInset - rightSideInset, height: 10000.0)
+                )
+                let kavenVersionsToggleSectionFrame = CGRect(origin: CGPoint(x: sideInset, y: contentHeight), size: kavenVersionsToggleSectionSize)
+                if let kavenVersionsToggleSectionView = self.kavenVersionsToggleSection.view {
+                    if kavenVersionsToggleSectionView.superview == nil {
+                        self.scrollView.addSubview(kavenVersionsToggleSectionView)
+                        self.kavenVersionsToggleSection.parentState = state
+                    }
+                    transition.setFrame(view: kavenVersionsToggleSectionView, frame: kavenVersionsToggleSectionFrame)
+                }
+                contentHeight += kavenVersionsToggleSectionSize.height + 16.0
             }
 
             var pollSettingsSectionItems: [AnyComponentWithIdentity<Empty>] = []
@@ -4504,6 +4556,56 @@ private final class KavenExtraHeaderComponent: Component {
                 self.removeButton.frame = CGRect(x: availableSize.width - removeSize.width, y: floor((height - removeSize.height) * 0.5), width: removeSize.width, height: removeSize.height)
             }
             return CGSize(width: availableSize.width, height: height)
+        }
+    }
+
+    func makeView() -> View {
+        return View(frame: CGRect())
+    }
+
+    func update(view: View, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+        return view.update(component: self, availableSize: availableSize, state: state, environment: environment, transition: transition)
+    }
+}
+
+/// Kaven A/B polls: crisp rounded-square colored version badge (A = blue, B = green, N = slate).
+private final class KavenVersionBadgeComponent: Component {
+    let letter: String
+    let color: UIColor
+
+    init(letter: String, color: UIColor) {
+        self.letter = letter
+        self.color = color
+    }
+
+    static func == (lhs: KavenVersionBadgeComponent, rhs: KavenVersionBadgeComponent) -> Bool {
+        return lhs.letter == rhs.letter && lhs.color.isEqual(rhs.color)
+    }
+
+    final class View: UIView {
+        private let label = UILabel()
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            self.isUserInteractionEnabled = false
+            self.layer.cornerRadius = 8.0
+            self.clipsToBounds = true
+            self.label.font = Font.bold(14.0)
+            self.label.textColor = .white
+            self.label.textAlignment = .center
+            self.addSubview(self.label)
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        func update(component: KavenVersionBadgeComponent, availableSize: CGSize, state: EmptyComponentState, environment: Environment<Empty>, transition: ComponentTransition) -> CGSize {
+            let size = CGSize(width: 28.0, height: 28.0)
+            self.backgroundColor = component.color
+            self.label.text = component.letter
+            self.label.frame = CGRect(origin: .zero, size: size)
+            return size
         }
     }
 
