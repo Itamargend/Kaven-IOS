@@ -36,21 +36,24 @@ drift as the code changes; if one has moved, search for the named function. Andr
 ## Built on Android so far (`messenger/kaven/`)
 
 - `KavenAbTag`: the tag (encode, decode, version pick). `KavenAbPolls`: hidden versions, the picture and video locks,
-  reveal and watched state (per account, in shared preferences), and the event log (`files/kaven_ab_events.jsonl`, one
-  JSON line per reveal, watched clip, vote or retracted vote, with group, question, version and answer).
-- Composer (`ChatAttachAlertPollLayout`): the Versions switch, 3-way Wording/Picture/Video mode picker
-  (`KavenModePickerCell`), version B text field (Wording) or version A/B/neutral media rows (`KavenMediaRowCell`, media
-  indices -2, -20, -21, gallery-only with media-type check), "+ Add question" follow-up cards (`KavenExtraHeaderCell`,
-  `KavenExtraEditCell`, up to 10 total questions), "Preview versions" (`ui/Components/poll/KavenPollPreviewSheet.java`,
-  with Version A/B/Neutral tabs, question chips, interactive blur reveal, video lock preview, and Post CTA), read-only
-  Anonymous voting row, and default 24-hour Limit Duration + Hide Results. Each question and version posts in order
-  (`q = 0..Q-1`, A/B/N) with its own media pack.
+  reveal and watched state (per account, in shared preferences), opt-in debug-only demo-reader override
+  (`files/kaven_demo_reader.txt`, off by default, forces `A`/`B`/`N` reader view and hides `A/B Results`), and the event
+  log (`files/kaven_ab_events.jsonl`, one JSON line per reveal, watched clip, vote or retracted vote, with group,
+  question, version and answer).
+- Composer (`ChatAttachAlertPollLayout`): the **A/B Test** switch (randomized-split subtitle), top `A/B Test` header
+  (`kavenModeHeaderRow`) + 3-way Wording/Picture/Video mode picker with 1-line helper (`KavenModePickerCell`), stacked
+  **Questions · A vs B** in Wording mode or **Shared Question** + colored `A`/`B`/`N` media rows (`KavenMediaRowCell`,
+  media indices -2, -20, -21, gallery-only with media-type check), "+ Add question" follow-up cards
+  (`KavenExtraHeaderCell`, `KavenExtraEditCell`, up to 10 total questions), **Preview A/B test**
+  (`ui/Components/poll/KavenPollPreviewSheet.java`, with Version A/B/Neutral tabs, question chips, interactive blur
+  reveal, video lock preview, and Post CTA), read-only Anonymous voting row, and default 24-hour Limit Duration + Hide
+  Results. Each question and version posts in order (`q = 0..Q-1`, A/B/N) with its own media pack.
 - Reader: `ChatActivity` scans loaded/new batches (`KavenAbPolls.observeMessages`), hides wrong versions and unrevealed
   follow-up questions (stashing this account's pending follow-up questions in `kavenDeferredQuestions` and revealing
   them immediately when `NotificationCenter.kavenAbPollsDidChange` or `didUpdatePollResults` fires), `DialogCell` shows
-  "Poll with versions", `ChatMessagePoll` shows the label (plus "Question X of Y" when multi-question), blurs the
-  picture until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then;
-  `SendMessagesHelper.sendVote` logs every vote and marks the question answered.
+  "A/B test poll", `ChatMessagePoll` shows the label (plus "Question X of Y" when multi-question), blurs the picture
+  until the first tap (`PollContentDrawable.kavenBlurred`) and refuses votes until then; `SendMessagesHelper.sendVote`
+  logs every vote and marks the question answered.
 - Video versions: the clip's badge reads "0:05 · Watch to the end to vote" (`PollContentDrawable.setKavenVideoLocked`),
   and votes are refused until the clip has played to the end in the full-screen viewer. `ChatActivity` links the
   viewer's copy of the message to the poll (`KavenAbPolls.trackVideo`); `PhotoViewer` reports progress and the end
@@ -65,13 +68,16 @@ drift as the code changes; if one has moved, search for the named function. Andr
   IDs to `KavenAbPolls.deleteOtherVersions`. It reads the local database (same chat and poll group across all questions,
   posted within five minutes) and deletes every version and question with the same "for everyone" choice; those
   deletions don't search again.
-- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the "Compare versions" button under every
-  versioned poll (`ChatMessageCell.INSTANT_BUTTON_TYPE_KAVEN_COMPARE`, `ChatMessagePoll.checkInstantButtonForPoll`)
-  and the "Compare versions" poll context menu item (`ChatActivity.OPTION_KAVEN_COMPARE`). `messenger/kaven/KavenAbResults.java`
+- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the **A/B Results** button under every A/B
+  test poll (`ChatMessageCell.INSTANT_BUTTON_TYPE_KAVEN_COMPARE`, `ChatMessagePoll.checkInstantButtonForPoll`) and the
+  **A/B Results** poll context menu item (`ChatActivity.OPTION_KAVEN_COMPARE`). `messenger/kaven/KavenAbResults.java`
   loads all group versions/questions from `MessagesStorage` plus `kaven_ab_events.jsonl`, runs the deterministic
-  SHA-256 + SplitMix64 generator and 95% normal-approximation confidence intervals, and generates CSV, OOXML `.xlsx`
-  (`java.util.zip`), and 1080×1350 PNG Compare charts into `files/cache/`. `ui/Components/poll/KavenResultsActivity.java`
-  renders the native Compare and per-version tabs and shares exports via `FileProvider` (`Intent.ACTION_SEND`).
+  SHA-256 + SplitMix64 generator and 95% normal-approximation confidence intervals (plus positive winner relative lift),
+  and generates CSV, OOXML `.xlsx` (`java.util.zip`), and upgraded 1080×1350 PNG Compare cards into `files/cache/`.
+  `ui/Components/poll/KavenResultsActivity.java` renders the redesigned Compare and per-version tabs (creative face-off
+  thumbnails with winner badge, animated hero delta + Absolute/Relative toggle, 95% CI Forest Plot, 3-tile KPI strip,
+  tappable legend filter chips, CI whiskers on answer bars, against-neutral mini lift bars, scrubbable 24-hour gradient
+  area-line chart, flag emojis + color-tinted segment pills) and shares exports via `FileProvider` (`Intent.ACTION_SEND`).
 - Localization and RTL: `res/values-iw/strings.xml` and `messenger/kaven/KavenAbHebrew.java` (hooked into
   `LocaleController.getStringV2`) translate all `KavenPoll…` keys when Hebrew is active, including under Telegram's
   remote Hebrew langpack. Because Telegram for Android sets `android:supportsRtl="false"`, `KavenModePickerCell`,
@@ -83,25 +89,26 @@ drift as the code changes; if one has moved, search for the named function. Andr
 
 - `KavenAbTag`: the same tag and version pick as Android (checked against the reference values above).
   `KavenAbPolls`: hidden versions, the picture and video locks, reveal and watched state (per account, in
-  `UserDefaults`), and the event log (`Documents/kaven_ab_events.jsonl`, the same fields as Android's). `KavenAbStrings`
-  holds English and Hebrew strings synced with Telegram's active language from `SharedAccountContext.swift`
-  (`KavenAbStrings.setLanguageCode`); `KavenResultsController.swift` and `KavenPollPreviewSheet.swift` apply
-  `.forceRightToLeft` `semanticContentAttribute` to their horizontal stack views and progress bars in Hebrew. The module
-  uses TelegramCore's engine types (`EngineRawMessage`, `EnginePeer.Id`), because Postbox's list of allowed clients only
-  shrinks.
-- Composer (`ComposePollScreen`): the Versions switch (channels, first under Settings), 3-way Wording/Picture/Video
-  `SegmentControlComponent`, version B text field (Wording) or version A/B/neutral media rows with
-  `KavenMediaThumbComponent` (gallery-only with media-type check), "+ Add question" follow-up cards
-  (`KavenExtraHeaderComponent`, up to 10 total questions), "Preview versions" (`KavenPollPreviewSheet.swift`, with
-  Version A/B/Neutral tabs, question chips, interactive blur reveal, video lock preview, and Post CTA), read-only
-  Anonymous voting row, and default 1-day Limit Duration + Hide Results. `ComposedPoll.kavenVersions` carries B, N, and
-  all follow-up questions in order; `ChatControllerOpenAttachmentMenu` sends them in one call and reports how many
-  questions/versions were posted and which version this account sees.
+  `UserDefaults`), opt-in debug/simulator-only demo-reader override (`Documents/kaven_demo_reader.txt`, off by default,
+  forces `A`/`B`/`N` reader view and hides `A/B Results`), and the event log (`Documents/kaven_ab_events.jsonl`, the
+  same fields as Android's). `KavenAbStrings` holds English and Hebrew strings synced with Telegram's active language
+  from `SharedAccountContext.swift` (`KavenAbStrings.setLanguageCode`); `KavenResultsController.swift` and
+  `KavenPollPreviewSheet.swift` apply `.forceRightToLeft` `semanticContentAttribute` to their horizontal stack views and
+  progress bars in Hebrew. The module uses TelegramCore's engine types (`EngineRawMessage`, `EnginePeer.Id`), because
+  Postbox's list of allowed clients only shrinks.
+- Composer (`ComposePollScreen`): the **A/B Test** switch (channels, first under Settings, randomized-split subtitle),
+  top 3-way Wording/Picture/Video `SegmentControlComponent` + 1-line helper, stacked **Questions · A vs B** in Wording
+  mode or **Shared Question** + colored `A`/`B`/`N` media rows with `KavenMediaThumbComponent` (gallery-only with
+  media-type check), "+ Add question" follow-up cards (`KavenExtraHeaderComponent`, up to 10 total questions), **Preview
+  A/B test** (`KavenPollPreviewSheet.swift`, with Version A/B/Neutral tabs, question chips, interactive blur reveal,
+  video lock preview, and Post CTA), read-only Anonymous voting row, and default 1-day Limit Duration + Hide Results.
+  `ComposedPoll.kavenVersions` carries B, N, and all follow-up questions in order; `ChatControllerOpenAttachmentMenu`
+  sends them in one call and reports how many questions/versions were posted and which version this account sees.
 - Reader: `ChatHistoryEntriesForView` scans the history batch (`KavenAbPolls.observeHistory`) and hides wrong versions
   and unrevealed follow-up questions; `ChatHistoryListNode.bumpKavenRevision()` re-runs filtering immediately when
-  `KavenAbPolls.didChangeNotification` fires on vote. `ChatListItemStrings` previews "Poll with versions", the poll
-  bubble shows the label (plus "Question X of Y" when multi-question), `ChatMessageInteractiveMediaNode` covers the
-  picture with Telegram's own spoiler (blur and dust) plus "Tap to see the picture", and `ChatController`'s
+  `KavenAbPolls.didChangeNotification` fires on vote. `ChatListItemStrings` previews "A/B test poll", the poll bubble
+  shows the label (plus "Question X of Y" when multi-question), `ChatMessageInteractiveMediaNode` covers the picture
+  with Telegram's own spoiler (blur and dust) plus "Tap to see the picture", and `ChatController`'s
   `requestSelectMessagePollOptions` refuses votes until the tap and logs every vote. Retract Vote takes another path
   (`requestUnvoteInMessage` in `ChatControllerLoadDisplayNode`), which logs the retracted vote.
 - Video versions: `ChatMessageInteractiveMediaNode` adds "Watch to the end to vote" to the clip's badge,
@@ -116,13 +123,16 @@ drift as the code changes; if one has moved, search for the named function. Andr
   `KavenAbPolls.deleteMessages`. It looks up the messages within ±50 IDs of each one deleted (covering up to 10
   questions × 3 versions = 30 messages) through the engine's message data, adds every message with the same poll group
   across all questions, and deletes them all the same way.
-- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the "Compare versions" button under every
-  versioned poll (`ChatMessagePollBubbleContentNode`) and the "Compare versions" item in `ChatInterfaceStateContextMenus`,
-  both routed through `ChatController.requestOpenMessagePollResults` to `TelegramUI/Sources/KavenResultsController.swift`.
+- Results and export (owner only): `KavenAbPolls.canCompareResults` gates the **A/B Results** button under every A/B
+  test poll (`ChatMessagePollBubbleContentNode`) and the **A/B Results** item in `ChatInterfaceStateContextMenus`, both
+  routed through `ChatController.requestOpenMessagePollResults` to `TelegramUI/Sources/KavenResultsController.swift`
+  (matching Android's redesigned Compare & per-version UI: creative face-off thumbnails with winner badge, animated hero
+  delta + Absolute/Relative toggle, 95% CI Forest Plot, 3-tile KPI strip, tappable legend filter chips, CI whiskers,
+  against-neutral mini lift bars, scrubbable 24-hour gradient area-line chart, flag emojis + color-tinted segment pills).
   `TelegramUI/Sources/KavenAbResults.swift` loads ±50 surrounding message IDs for the poll group plus
   `Documents/kaven_ab_events.jsonl`, runs the exact same SHA-256 + SplitMix64 generator and 95% confidence interval math
-  as Android, and exports CSV, OOXML `.xlsx` (pure-Swift CRC-32 STORE zip writer), and 1080×1350 PNG Compare cards via
-  `UIActivityViewController`.
+  as Android, and exports CSV, OOXML `.xlsx` (pure-Swift CRC-32 STORE zip writer), and upgraded 1080×1350 PNG Compare
+  cards via `UIActivityViewController`.
 - Reveal and watched state on both apps are keyed by chat, poll group and question, not by message ID: a just-posted
   poll keeps a temporary ID until the server confirms it. Both live on the device, so each app (and each phone) asks
   for its own tap or full play.
