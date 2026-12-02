@@ -26,18 +26,30 @@ needs from it. The spec stays the source of truth for design decisions.
   +9 pts`, 3-tile KPI strip, tappable legend chips, CI whiskers, against-neutral lift bars, scrubbable 24-hour area-line
   chart with touch-only HUD, country flags and tinted segment pills, and CSV / Excel / 1080×1350 PNG export). Light/dark
   themes and English/Hebrew (RTL) are verified in both apps on Telegram's test servers.
-- Phase 3 (package) is complete (2026-12-02) except for the Part 3 manifesto README update (next with Itamar), Itamar's
-  optional newcomer test, and his explicit go for Phase 4: git-history secret audits pass with zero leaks, the updated
-  Android `.apk` is staged at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk`, and the 25.2-second silent 1:1
-  square (`1080×1080`) iPhone `@designers`-style demo video is ready at
-  `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`.
+- Phase 3 (package) is complete (2026-12-03), pending only Itamar's final watch, optional newcomer 1-watch test, and
+  his explicit go for Phase 4:
+  - Demo Video v2 (`1920×1920`, `60 fps`, silent H.264, `25.1 s`, `4.4 MB` — under 9 MB for instant unblurred web
+    preview on `t.me/s/designers`, `9:41` locked status bar, clean Recents gallery, `"Kaven Studio"` channel, `Reader A
+    -> Pass` vs `Reader B -> Love it` narrative arc, zero spinner frames) is ready at
+    `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`, with the 3-panel triptych at
+    `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800`).
+  - Part 3 Manifesto + Engineering `README.md` (with `Media/preview.jpg`, revenue-engine thesis, exact diff stats, and
+    proposed MTProto TL schema) is pushed on `ab-polls` in both `Kaven-IOS` and `Kaven-ANDROID`.
+  - Unified local submission hub `~/Developer/kaven-telegram/kaven-ab-polls` (modeled on `@designers` `#278`) packs
+    `Media/{demo.mp4,preview.jpg}`, isolated `ios/Feature/` + `android/Feature/`, and `git apply --check`-verified pure
+    upstream patches (`telegram-ios.patch` against `24638bc`, `telegram-android.patch` against `21f7d10`), kept strictly
+    local until Itamar's go.
+  - Updated Android `.apk` (`afatDebug`) is staged at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk`, and full
+    zero-secret audits pass across all three repos.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
-- Pending Itamar's go: Phase 4 (making repos public, uploading `.apk` release, posting to `t.me/designers`).
+- Pending Itamar's go: Phase 4 (publishing `kaven-ab-polls` + making both forks public, uploading `.apk` to Releases,
+  and sending the `@designers` DM packet).
 
 ### Repos
 
-| App | Repo (private) | Based on | PR |
+| App | Repo (private / local) | Based on | PR / Branch |
 | --- | --- | --- | --- |
+| Submission Hub | `~/Developer/kaven-telegram/kaven-ab-polls` (local-only until Phase 4) | Verified patches vs `24638bc` (iOS) & `21f7d10` (Android) | `main` |
 | Android | github.com/Itamargend/Kaven-ANDROID | Telegram for Android 13.2.2 (DrKLO/Telegram@21f7d10) | #1, draft, `ab-polls` into `main` |
 | iOS | github.com/Itamargend/Kaven-IOS | Telegram for iOS 13.2 (TelegramMessenger/Telegram-iOS@24638bc) | #1, draft, `ab-polls` into `main` |
 
@@ -50,13 +62,14 @@ lists it (22 commits on Android, 20 on iOS before this file).
   `ph.telegra.Telegraph`, because the fake signing profiles are tied to it; the home screen says Kaven.
 - Android emulator: AVD `Medium_Phone_API_37.0` (`emulator-5554`), 1080×2400 pixels. The app is
   `app.kaven.polls.beta` (the debug build of `app.kaven.polls`).
-- Both are logged in to one owner account on Telegram's test servers. It owns the private test channel "Kaven Test".
+- Both are logged in to one owner account on Telegram's test servers. It owns the private test channel `"Kaven Studio"`
+  (renamed from `"Kaven Test"` with Itamar's approval for Demo Video v2).
 - Debug/simulator-only demo-reader override (`kaven_demo_reader.txt`, off by default) lets Android emulator and iOS
   simulator act as independent readers (`A`, `B`, or `N`) without extra phone numbers (step 3.5).
 
 ### The test channel
 
-"Kaven Test" holds test posts from the owner account, including these A/B test polls:
+`"Kaven Studio"` (formerly `"Kaven Test"`) holds test posts from the owner account, including these A/B test polls:
 
 - a picture poll with versions A and B (IDs 15 and 16)
 - a picture poll with versions A, B and neutral (IDs 17 to 19)
@@ -270,24 +283,31 @@ Android emulator and iOS simulator with zero crashes, matching numbers (`9,753`,
 
 Gate "Clear": three people who haven't seen the project can say what it does after one watch of the video.
 
-- Done (2026-12-02): Clean code on `ab-polls` in both repos, git-history secret audit across all commits on `ab-polls`
-  confirming zero API keys/phone numbers/login codes, and updated top `README.md` in both repos (unofficial prototype,
-  client-side split + seeded results explanation, how to add your own keys, Telegram's license kept intact).
-- Done (2026-12-02): Rebuilt and staged the simplified Android `.apk` (`afatDebug`, side-by-side `app.kaven.polls.beta`
+- Done (2026-12-03): Clean code on `ab-polls` in both repos, git-history secret audit across all commits on `ab-polls`
+  and `kaven-ab-polls` confirming zero API keys/phone numbers/login codes, and Part 3 Manifesto + Engineering
+  `README.md` (with `Media/preview.jpg`, revenue-engine thesis, exact diff stats, proposed MTProto TL schema, and
+  Telegram's GPLv2 license intact) pushed on `ab-polls` in both forks.
+- Done (2026-12-03): Rebuilt and staged the simplified Android `.apk` (`afatDebug`, side-by-side `app.kaven.polls.beta`
   with Test Backend toggle) at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk` ready for the Android release page.
-- Done (2026-12-02): Recorded all 3 beats natively on iPhone 18 Pro Simulator (`Kaven-IOS`) with the simplified UI and
-  composited the `@designers`-style 1:1 square (`1080×1080`, 30fps, silent H.264, `25.2s`, `3.4 MB`, zero audio streams)
-  demo video at `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` with luminous multi-stop gradients, flat 2D iPhone
-  mockups, frosted fingertip touch dots, and demo-only Liquid Glass callout pills; visually verified 12 keyframes.
-- Done (2026-12-02): Final check of title and description (section 7; description 232 of 250 characters).
-- Optional before Phase 4: Newcomer test (Itamar).
+- Done (2026-12-03): Recorded Demo Video v2 natively on iPhone 18 Pro Simulator (`Kaven-IOS`, `9:41` locked status bar,
+  clean editorial Recents gallery, `"Kaven Studio"` channel, `Reader A -> Pass` vs `Reader B -> Love it` split) and
+  mastered `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` (`1920×1920`, `60 fps`, silent H.264 `yuv420p`,
+  `25.1 s`, `4.4 MB` `< 9 MB` for unblurred `@designers` web preview, smooth fading Liquid Glass pills, frosted touch
+  dots, zero spinner frames) plus `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800` 3-panel triptych);
+  visually verified all 12 QA keyframes.
+- Done (2026-12-03): Built local unified submission hub `~/Developer/kaven-telegram/kaven-ab-polls` (`Media/`, `ios/` +
+  `android/` isolated `Feature/` + `Integration/*.patch`, GPLv2, Part 3 Manifesto README) and verified both patches with
+  `git apply --check` (zero errors) against `Telegram-iOS@24638bc` and `DrKLO/Telegram@21f7d10`.
+- Done (2026-12-03): Locked Option B Title & Description (section 7; description `224 / 250` characters).
+- Optional before Phase 4: Newcomer 1-watch test (Itamar).
 
 ### Phase 4: submit (only after Itamar's go)
 
 Nothing in this phase happens without his explicit go, and the public steps are his.
-- Re-read the channel's rules and latest posts (t.me/s/designers), in case anything changed since post 266.
-- Itamar's go. He makes both repos public with the .apk on the Android release page, and sends one message to
-  t.me/designers: the video, with the title, the description and both code links.
+- Re-read the channel's rules and latest posts (`t.me/s/designers`, verified through `#299` on 2026-12-02).
+- Itamar's go: publish `kaven-ab-polls` and make `Kaven-IOS` & `Kaven-ANDROID` public, attach
+  `Kaven-Android-ab-polls.apk` on Releases, and send one clean DM to `@designers` with `demo.mp4`, Title, Description
+  (`224 chars`), and the single `kaven-ab-polls` GitHub link.
 
 ### Phase 5: published
 
@@ -476,21 +496,21 @@ voters, which Telegram allows only in groups. Summary (the Excel sheet), for exa
 | P-31 | A | 4,812 | 52% | 50.6% to 53.4% |
 | P-31 | B | 4,790 | 61% | 59.6% to 62.4% |
 
-**The 25-second 1:1 iPhone demo (`@designers` style).**
+**The 25-second 1:1 iPhone demo (`@designers` style, v2 — `1920×1920`, `60 fps`, `4.4 MB`, `9:41`).**
 - 0 to 7.6 seconds: single large upper-cropped iPhone — the owner switches on `A/B Test`, cycles `Wording`, `Picture`,
-  and `Video` modes, and opens the photo picker showing the Version A and Version B posters.
+  and `Video` modes, and opens the clean editorial photo picker showing the Version A and Version B posters.
 - 7.6 to 15.2 seconds: two identical iPhones side by side (`Reader A` left, `Reader B` right). Each reader sees a
   different blurred poster (`Tap to reveal`, `A/B test`, no `A/B Results`), taps in sync to reveal Aurora Fjord vs
-  Sunset Canyon, and votes `Love it`.
-- 15.2 to 25.2 seconds: single large upper-cropped iPhone — the owner opens `A/B Results` from the poll menu, views the
-  2-line verdict (`+6.6 pts`) and `95% CI` Forest Plot, flips `pts` → `%` (`+13.3%`), scrolls past CI whiskers, the 24h
-  trend chart, and country/language splits, and taps `Export` (`CSV`, `Excel`, `PNG`).
+  Sunset Canyon, and votes differently (`Reader A -> Pass`, `Reader B -> Love it`) to set up the winner reveal.
+- 15.2 to 25.1 seconds: single large upper-cropped iPhone — the owner opens `A/B Results` from the poll menu, views the
+  instant populated hero card (`Sunset B ★ Winner`, `+6.6 pts`) and `95% CI` Forest Plot, flips `pts` → `%` (`+13.3%`),
+  scrolls past CI whiskers, the 24h trend chart, and country/language splits, and taps `Export` (`CSV`, `Excel`, `PNG`).
 
-**Title:** A/B Polls: different readers, different versions
+**Title (Option B, locked):** 📊 A/B Polls — Test What Wins Your Audience
 
-**Description (232 of 250 characters):** A/B polls for channels. Each reader gets one version of a poll: different
-wording, picture or video. A vote counts only after the picture is revealed or the clip plays. The owner sees which
-version won, with a range, and exports it.
+**Description (Option B, 224 of 250 characters):** Turn any channel poll into an A/B test across wording, pictures, or
+videos. Readers see one version — with blur and watch-to-end locks — while owners get private A/B results with 95%
+confidence and CSV, Excel, or PNG export.
 
 **Decisions (all made).**
 1. The entry is a showcase, not Kaven's product.
