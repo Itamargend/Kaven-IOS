@@ -13,22 +13,24 @@ needs from it. The spec stays the source of truth for design decisions.
 ## 1. Where things stand
 
 - Phase 1 (set up) passed on 2026-11-22.
-- Phase 2 (build) is complete (2026-12-02). Both apps have the full composer, reader view, and redesigned owner results
-  screen for single- and multi-question A/B test polls: the **A/B Test** switch (with clear randomized-split copy), the
-  top 3-way mode picker (**Wording**, **Picture**, **Video**) with a 1-line helper, stacked **Questions · A vs B** in
-  Wording mode or **Shared Question** plus colored **A / B / N** media rows in Picture/Video mode, "+ Add question" (up
-  to 10 questions) with progressive reveal as readers vote, **Preview A/B test** before posting, default 24-hour end
-  time with results hidden until close, a read-only anonymous voting note in channels, one version per reader with an
-  **A/B test poll** label (and "Question X of Y" when multi-question), the picture blur and play-to-the-end locks, the
-  event log, deleting every version and question of a group at once, and the redesigned owner-only **A/B Results**
-  screen (creative face-off thumbnails, Absolute/Relative lift toggle, 95% CI Forest Plot, 3-tile KPI strip, tappable
-  legend chips, CI whiskers, against-neutral lift bars, scrubbable 24-hour area-line chart, country flags and tinted
-  segment pills, and CSV / Excel / 1080×1350 PNG export). Light/dark themes and English/Hebrew (RTL) are verified in
-  both apps on Telegram's test servers.
-- Phase 3 (package) is complete (2026-12-02) except for Itamar's optional newcomer test and his explicit go for Phase 4:
-  both repos have updated READMEs, git-history secret audits pass with zero leaks, the Android `.apk` is staged at
-  `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk`, and the 28.5-second silent 1080p side-by-side demo video is
-  ready at `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`.
+- Phase 2 (build) is complete (2026-12-02). Both apps have the full simplified composer, reader view, and redesigned
+  owner results screen for single- and multi-question A/B test polls: the **A/B Test** switch (`Split readers across
+  versions`), the top 3-way mode picker (**Wording**, **Picture**, **Video**), stacked **Questions** (`Version A
+  (control)` / `Version B (variant)`) in Wording mode or **Question** plus colored **A / B / N** media rows (`Add
+  picture`/`Add video`, hidden once attached, and `Neutral` / `Optional`) in Picture/Video mode, `+ Add question` (up to
+  10 questions) with progressive reveal as readers vote, **Preview** before posting, default 24-hour end time with
+  results hidden until close, one version per reader with a short **A/B test** label (and `Question X of Y` when
+  multi-question), the picture blur (`Tap to reveal`) and play-to-the-end (`Watch to vote`) locks, the event log,
+  deleting every version and question of a group at once, and the owner-only **A/B Results** screen (creative face-off
+  thumbnails, `✓ Clear winner` badge, `pts` / `%` lift toggle, 2-line verdict + 95% CI Forest Plot with `95% CI · +5 to
+  +9 pts`, 3-tile KPI strip, tappable legend chips, CI whiskers, against-neutral lift bars, scrubbable 24-hour area-line
+  chart with touch-only HUD, country flags and tinted segment pills, and CSV / Excel / 1080×1350 PNG export). Light/dark
+  themes and English/Hebrew (RTL) are verified in both apps on Telegram's test servers.
+- Phase 3 (package) is complete (2026-12-02) except for the Part 3 manifesto README update (next with Itamar), Itamar's
+  optional newcomer test, and his explicit go for Phase 4: git-history secret audits pass with zero leaks, the updated
+  Android `.apk` is staged at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk`, and the 25.2-second silent 1:1
+  square (`1080×1080`) iPhone `@designers`-style demo video is ready at
+  `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
 - Pending Itamar's go: Phase 4 (making repos public, uploading `.apk` release, posting to `t.me/designers`).
 
@@ -176,6 +178,13 @@ lists it (22 commits on Android, 20 on iOS before this file).
   demo-reader override (`kaven_demo_reader.txt`): Android acted as Reader A (blurred Aurora Fjord, vote-lock refusal
   before reveal, reveal + real server vote on msg 40) and iOS acted as Reader B (blurred Sunset Canyon, reveal + real
   server vote on msg 41), with `A/B Results` hidden for both readers and restored immediately on returning to owner mode.
+- 2026-12-02: UI simplification verified on both apps in English and Hebrew: stripped instructional fluff across the
+  composer (no mode hint under `[Wording | Picture | Video]`, `Questions` + `Version A (control)`/`Version B (variant)`,
+  no composer footers, removed redundant `Anonymous voting` row, `Add picture`/`Add video` hidden once thumbnail is
+  attached, `Neutral` / `Optional`), Preview sheet (no note, `Post` CTA), locks (`A/B test`, `Tap to reveal`, `Watch to
+  vote`), and `A/B Results` (`✓ Clear winner`, `pts`/`%` pill, 2-line hero verdict, `95% CI · +5 to +9 pts` under Forest
+  Plot, hidden 24h chart scrub hint until touched). Rebuilt staged APK and re-recorded the demo as a 25.2-second 1:1
+  square (`1080×1080`) iPhone-only `@designers`-style MP4 with frosted touch dots and demo-only Liquid Glass callouts.
 
 ### Known limits
 
@@ -264,11 +273,12 @@ Gate "Clear": three people who haven't seen the project can say what it does aft
 - Done (2026-12-02): Clean code on `ab-polls` in both repos, git-history secret audit across all commits on `ab-polls`
   confirming zero API keys/phone numbers/login codes, and updated top `README.md` in both repos (unofficial prototype,
   client-side split + seeded results explanation, how to add your own keys, Telegram's license kept intact).
-- Done (2026-12-02): Staged Android `.apk` (`afatDebug`, side-by-side `app.kaven.polls.beta` with Test Backend toggle)
-  at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk` ready for the Android release page.
-- Done (2026-12-02): Recorded and composited the 3-beat side-by-side silent 1920×1080 30fps H.264 MP4 (`28.47s`, `4.1 MB`,
-  zero audio streams) at `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` and visually verified keyframes across all
-  three beats.
+- Done (2026-12-02): Rebuilt and staged the simplified Android `.apk` (`afatDebug`, side-by-side `app.kaven.polls.beta`
+  with Test Backend toggle) at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk` ready for the Android release page.
+- Done (2026-12-02): Recorded all 3 beats natively on iPhone 18 Pro Simulator (`Kaven-IOS`) with the simplified UI and
+  composited the `@designers`-style 1:1 square (`1080×1080`, 30fps, silent H.264, `25.2s`, `3.4 MB`, zero audio streams)
+  demo video at `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` with luminous multi-stop gradients, flat 2D iPhone
+  mockups, frosted fingertip touch dots, and demo-only Liquid Glass callout pills; visually verified 12 keyframes.
 - Done (2026-12-02): Final check of title and description (section 7; description 232 of 250 characters).
 - Optional before Phase 4: Newcomer test (Itamar).
 
@@ -466,13 +476,15 @@ voters, which Telegram allows only in groups. Summary (the Excel sheet), for exa
 | P-31 | A | 4,812 | 52% | 50.6% to 53.4% |
 | P-31 | B | 4,790 | 61% | 59.6% to 62.4% |
 
-**The 30-second demo.**
-- 0 to 8 seconds: the owner switches on A/B Test, picks Picture mode, and attaches different pictures for Version A and
-  Version B.
-- 8 to 18 seconds: two phones side by side (Android Reader A and iOS Reader B). Each reader sees a different blurred
-  picture, tests the blur lock, reveals it, then votes.
-- 18 to 28.5 seconds: the owner opens A/B Results side by side on both phones, toggles Absolute/Relative lift on the
-  Forest Plot, scrolls through CI whiskers, 24h chart, and country/language splits, and taps Export.
+**The 25-second 1:1 iPhone demo (`@designers` style).**
+- 0 to 7.6 seconds: single large upper-cropped iPhone — the owner switches on `A/B Test`, cycles `Wording`, `Picture`,
+  and `Video` modes, and opens the photo picker showing the Version A and Version B posters.
+- 7.6 to 15.2 seconds: two identical iPhones side by side (`Reader A` left, `Reader B` right). Each reader sees a
+  different blurred poster (`Tap to reveal`, `A/B test`, no `A/B Results`), taps in sync to reveal Aurora Fjord vs
+  Sunset Canyon, and votes `Love it`.
+- 15.2 to 25.2 seconds: single large upper-cropped iPhone — the owner opens `A/B Results` from the poll menu, views the
+  2-line verdict (`+6.6 pts`) and `95% CI` Forest Plot, flips `pts` → `%` (`+13.3%`), scrolls past CI whiskers, the 24h
+  trend chart, and country/language splits, and taps `Export` (`CSV`, `Excel`, `PNG`).
 
 **Title:** A/B Polls: different readers, different versions
 
