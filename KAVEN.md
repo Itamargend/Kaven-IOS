@@ -57,8 +57,8 @@ Telegram's servers can't be changed, so this copy does the split on the phone an
 - No real personal data anywhere. Demo accounts live on Telegram's test servers.
 - Nothing goes public (repo visibility, posts, messages to Telegram) without Itamar's go.
 - Both upstream READMEs ask that copies not be called Telegram or use its logo: the build gets its own name
-  and icon. Done 2026-11-23: both apps are called Kaven and use the Kaven icon, two stacked poll cards on violet
-  (source: `branding/kaven-icon.svg`).
+  and icon. Both apps are called Kaven and use the Kaven A1 Obsidian Split-Delta icon (updated 2026-12-03,
+  source: `branding/kaven-icon.svg`).
   - Android: `AppName` and `AppNameBeta` in every bundled `strings.xml`. `LocaleController.getStringV2` keeps those
     two local, because Telegram's server strings would say Telegram. The chat list's title (`DialogsActivity`) shows
     the name as text instead of Telegram's wordmark. The icon layers are `res/drawable-v26/kaven_icon_*.xml`;

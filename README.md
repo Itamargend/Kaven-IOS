@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/kaven-header-dark.svg">
+  <img alt="Kaven — Native A/B Polls for Telegram Channels" src="branding/kaven-header-light.svg" height="68">
+</picture>
+
 # A/B Polls for Telegram Channels — iOS (Kaven Prototype)
 
 Turn any Telegram channel poll into a native A/B test across wording, pictures, or videos. Each subscriber sees only one assigned version — with spoiler-blur reveal and watch-to-end playback locks — while channel owners view private A/B results with 95% confidence intervals and export to CSV, Excel, or PNG.
