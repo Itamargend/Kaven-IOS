@@ -43,15 +43,22 @@ needs from it. The spec stays the source of truth for design decisions.
   - Updated Android `.apk` (`afatDebug`) is staged at `~/Developer/kaven-telegram/Kaven-Android-ab-polls.apk`, and full
     zero-secret audits pass across all three repos.
 - Both apps are called Kaven and use the Kaven icon (2026-11-23).
-- Pending Itamar's go: Phase 4 (publishing `kaven-ab-polls` + making both forks public, uploading `.apk` to Releases,
-  and sending the `@designers` DM packet).
+- Phase 4 (public launch) is live on GitHub (2026-12-03, after Itamar's go):
+  - Unified submission hub published public at `https://github.com/Itamargend/kaven-ab-polls` (`Media/demo.mp4`,
+    `Media/preview.jpg`, verified iOS & Android `git apply` patches, Part 3 Manifesto, MTProto TL schema).
+  - Both runnable forks switched to public (`https://github.com/Itamargend/Kaven-IOS/tree/ab-polls`,
+    `https://github.com/Itamargend/Kaven-ANDROID/tree/ab-polls`), keeping `main` untouched and draft PRs #1 unmerged.
+  - Android `.apk` (`Kaven-Android-ab-polls.apk`) published at
+    `https://github.com/Itamargend/Kaven-ANDROID/releases/tag/v1.0-ab-polls`.
+  - Remaining user step: Itamar sends the final DM to `t.me/designers` from his production Telegram account (attaching
+    `kaven-ab-polls-demo.mp4` + exact 224-char description + `https://github.com/Itamargend/kaven-ab-polls`).
 
 ### Repos
 
-| App | Repo (private / local) | Based on | PR / Branch |
+| App | Repo (public) | Based on | PR / Branch |
 | --- | --- | --- | --- |
-| Submission Hub | `~/Developer/kaven-telegram/kaven-ab-polls` (local-only until Phase 4) | Verified patches vs `24638bc` (iOS) & `21f7d10` (Android) | `main` |
-| Android | github.com/Itamargend/Kaven-ANDROID | Telegram for Android 13.2.2 (DrKLO/Telegram@21f7d10) | #1, draft, `ab-polls` into `main` |
+| Submission Hub | github.com/Itamargend/kaven-ab-polls | Verified patches vs `24638bc` (iOS) & `21f7d10` (Android) | `main` |
+| Android | github.com/Itamargend/Kaven-ANDROID | Telegram for Android 13.2.2 (DrKLO/Telegram@21f7d10) | #1, draft, `ab-polls` into `main` (+ `v1.0-ab-polls` APK release) |
 | iOS | github.com/Itamargend/Kaven-IOS | Telegram for iOS 13.2 (TelegramMessenger/Telegram-iOS@24638bc) | #1, draft, `ab-polls` into `main` |
 
 `main` holds Telegram's release plus build fixes. All feature work is on `ab-polls`; `git log origin/main..ab-polls`
@@ -303,13 +310,14 @@ Gate "Clear": three people who haven't seen the project can say what it does aft
 - Done (2026-12-03): Locked Option B Title & Description (section 7; description `224 / 250` characters).
 - Optional before Phase 4: Newcomer 1-watch test (Itamar).
 
-### Phase 4: submit (only after Itamar's go)
+### Phase 4: submit (Itamar's go given 2026-12-03)
 
-Nothing in this phase happens without his explicit go, and the public steps are his.
-- Re-read the channel's rules and latest posts (`t.me/s/designers`, verified through `#299` on 2026-12-02).
-- Itamar's go: publish `kaven-ab-polls` and make `Kaven-IOS` & `Kaven-ANDROID` public, attach
-  `Kaven-Android-ab-polls.apk` on Releases, and send one clean DM to `@designers` with `demo.mp4`, Title, Description
-  (`224 chars`), and the single `kaven-ab-polls` GitHub link.
+- Done (2026-12-03): Re-read channel rules and latest 30 posts (`t.me/s/designers`, verified through `#299`).
+- Done (2026-12-03): Published `https://github.com/Itamargend/kaven-ab-polls`, switched `Kaven-IOS` and
+  `Kaven-ANDROID` to public, and published `Kaven-Android-ab-polls.apk` at
+  `https://github.com/Itamargend/Kaven-ANDROID/releases/tag/v1.0-ab-polls`.
+- Final step (Itamar): Open `@designers` on production Telegram → tap **Message** → attach `kaven-ab-polls-demo.mp4`
+  and send the Title, 224-char Description, and `https://github.com/Itamargend/kaven-ab-polls` link.
 
 ### Phase 5: published
 
