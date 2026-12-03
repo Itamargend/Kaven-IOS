@@ -151,6 +151,7 @@ import ChatAgeRestrictionAlertController
 import TextProcessingScreen
 import ChatMediaEditorScreen
 import OpenUserGeneratedUrl
+import KavenAbPolls
 
 public final class ChatControllerOverlayPresentationData {
     public let expandData: (ASDisplayNode?, () -> Void)
@@ -377,6 +378,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     var botCallbackAlertMessageDisposable: Disposable?
     
     var selectMessagePollOptionDisposables: DisposableDict<MessageId>?
+    /// Kaven: refreshes a poll in this chat once its version's video was played to the end (see KAVEN.md).
+    var kavenAbPollsObserver: NSObjectProtocol?
     var selectPollOptionFeedback: HapticFeedback?
     
     var updateMessageTodoDisposables: DisposableDict<MessageId>?
@@ -3998,7 +4001,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.actionSheet.destructiveActionTextColor)
                     }, action: { [weak self] _, f in
                         if let strongSelf = self {
-                            let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: [id], type: .forLocalPeer).startStandalone()
+                            // Kaven: a failed version takes the poll's other versions with it (KAVEN.md).
+                            KavenAbPolls.deleteMessages(engine: strongSelf.context.engine, messageIds: [id], type: .forLocalPeer)
                         }
                         f(.dismissWithoutContent)
                     })))
@@ -4130,7 +4134,8 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                         return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Delete"), color: theme.actionSheet.destructiveActionTextColor)
                     }, action: { [weak self] controller, f in
                         if let strongSelf = self {
-                            let _ = strongSelf.context.engine.messages.deleteMessagesInteractively(messageIds: [id], type: .forLocalPeer).startStandalone()
+                            // Kaven: a failed version takes the poll's other versions with it (KAVEN.md).
+                            KavenAbPolls.deleteMessages(engine: strongSelf.context.engine, messageIds: [id], type: .forLocalPeer)
                         }
                         f(.dismissWithoutContent)
                     })))
@@ -4185,6 +4190,17 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
             }
             
             if let message = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage(), controllerInteraction.pollActionState.pollMessageIdsInProgress[id] == nil {
+                // Kaven: in a poll with versions, a vote waits until the reader has tapped the version's picture,
+                // and every vote is logged (see KAVEN.md).
+                let kavenLock: KavenAbPolls.LockReason = opaqueIdentifiers.isEmpty ? .none : KavenAbPolls.lockReason(message, accountPeerId: strongSelf.context.account.peerId)
+                if kavenLock != .none {
+                    let kavenText = kavenLock == .video ? KavenAbStrings.watchFirst : KavenAbStrings.revealFirst
+                    strongSelf.present(UndoOverlayController(presentationData: strongSelf.presentationData, content: .info(title: nil, text: kavenText, timeout: nil, customUndoText: nil), action: { _ in return false }), in: .current)
+                    HapticFeedback().error()
+                    return
+                }
+                KavenAbPolls.logVote(message, opaqueIdentifiers: opaqueIdentifiers, accountPeerId: strongSelf.context.account.peerId)
+
                 controllerInteraction.pollActionState.pollMessageIdsInProgress[id] = opaqueIdentifiers
                 strongSelf.chatDisplayNode.historyNode.requestMessageUpdate(id)
                 let disposables: DisposableDict<MessageId>
@@ -4364,7 +4380,11 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
                     }
                     for media in message.media {
                         if let poll = media as? TelegramMediaPoll, poll.pollId == pollId {
-                            strongSelf.push(pollResultsController(context: strongSelf.context, messageId: messageId, message: message, poll: poll))
+                            if KavenAbPolls.tag(of: poll) != nil {
+                                strongSelf.push(KavenResultsController(context: strongSelf.context, message: message, poll: poll))
+                            } else {
+                                strongSelf.push(pollResultsController(context: strongSelf.context, messageId: messageId, message: message, poll: poll))
+                            }
                             break
                         }
                     }
@@ -7198,6 +7218,9 @@ public final class ChatControllerImpl: TelegramBaseController, ChatController, G
     deinit {
         let _ = ChatControllerCount.modify { value in
             return value - 1
+        }
+        if let kavenAbPollsObserver = self.kavenAbPollsObserver {
+            NotificationCenter.default.removeObserver(kavenAbPollsObserver)
         }
 
         self.richTextCheckboxCompletionObserver?.dispose()

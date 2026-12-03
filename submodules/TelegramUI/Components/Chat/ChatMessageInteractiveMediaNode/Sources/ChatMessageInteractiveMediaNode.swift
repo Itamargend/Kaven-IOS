@@ -36,6 +36,7 @@ import MediaResources
 import UIKitRuntimeUtils
 import ShimmerEffect
 import GlassBackgroundComponent
+import KavenAbPolls
 
 private let statusGlassTintColor = GlassBackgroundView.TintColor(kind: .custom(style: .default, color: UIColor(white: 0.0, alpha: 0.3)))
 
@@ -2210,7 +2211,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                                 }
                             }
                             
-                            if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }), strongSelf.extendedMediaOverlayNode == nil {
+                            // Kaven: a poll version's picture stays hidden like a spoiler until tapped (see KAVEN.md).
+                            if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) || KavenAbPolls.lockReason(message, accountPeerId: context.account.peerId) == .picture, strongSelf.extendedMediaOverlayNode == nil {
                                 strongSelf.internallyVisible = false
                             }
                                                         
@@ -3182,6 +3184,15 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                     badgeContent = .text(inset: 0.0, backgroundColor: backgroundColor, foregroundColor: foregroundColor, text: NSAttributedString(string: duration), iconName: nil)
                 }
             }
+            // Kaven: while a poll version's video locks the vote, its badge says to watch it to the end (see KAVEN.md).
+            if let context = self.context, KavenAbPolls.lockReason(message, accountPeerId: context.account.peerId) == .video {
+                switch badgeContent {
+                case let .text(inset, backgroundColor, foregroundColor, text, iconName):
+                    badgeContent = .text(inset: inset, backgroundColor: backgroundColor, foregroundColor: foregroundColor, text: NSAttributedString(string: text.string + " · " + KavenAbStrings.watchHint), iconName: iconName)
+                case let .mediaDownload(backgroundColor, foregroundColor, duration, size, muted, active):
+                    badgeContent = .mediaDownload(backgroundColor: backgroundColor, foregroundColor: foregroundColor, duration: duration + " · " + KavenAbStrings.watchHint, size: size, muted: muted, active: active)
+                }
+            }
             self.badgeNode?.isGlass = self.isBubblelessGlassPlates
             self.badgeNode?.update(theme: theme, content: badgeContent, mediaDownloadState: mediaDownloadState, animated: animated)
         } else if let badgeNode = self.badgeNode {
@@ -3191,7 +3202,8 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
         
         var icon: ExtendedMediaOverlayNode.Icon?
         var displaySpoiler = false
-        
+        var kavenVoteLocked = false
+
         var extendedMedia: TelegramExtendedMedia?
         if let invoice, let selectedMedia = invoice.extendedMedia {
             extendedMedia = selectedMedia
@@ -3214,6 +3226,10 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
             displaySpoiler = true
         } else if message.attributes.contains(where: { $0 is MediaSpoilerMessageAttribute }) {
             displaySpoiler = true
+        } else if let context = self.context, KavenAbPolls.lockReason(message, accountPeerId: context.account.peerId) == .picture {
+            // Kaven: a poll version's picture is blurred until tapped, and the vote waits for the tap (see KAVEN.md).
+            displaySpoiler = true
+            kavenVoteLocked = true
         } else if isSecretMedia {
             displaySpoiler = true
         } else if let context = self.context, message.isSensitiveContent(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) {
@@ -3237,6 +3253,16 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                     if message.isSensitiveContent(platform: "ios", contentSettings: context.currentContentSettings.with { $0 }) {
                         self.activateAgeRestrictedMedia?()
                     } else {
+                        // Kaven: the tap on a poll version's picture is remembered and logged, and unlocks the
+                        // vote. The message is read at tap time: a just-posted poll changes its ID once the server
+                        // confirms it. A tap on the hint pill doesn't clear the dust by itself, so clear it here.
+                        let currentMessage = self.message?._asMessage() ?? message
+                        if KavenAbPolls.lockReason(currentMessage, accountPeerId: context.account.peerId) == .picture {
+                            KavenAbPolls.markRevealed(currentMessage, accountPeerId: context.account.peerId)
+                            Queue.mainQueue().async { [weak self] in
+                                self?.extendedMediaOverlayNode?.reveal(animated: true)
+                            }
+                        }
                         self.internallyVisible = true
                         self.extendedMediaOverlayNode?.isRevealed = true
                         self.updateVisibility()
@@ -3277,6 +3303,9 @@ public final class ChatMessageInteractiveMediaNode: ASDisplayNode, GalleryItemTr
                     }
                 }
                 extendedMediaOverlayNode.dustNode.revealOnTap = true
+            }
+            if kavenVoteLocked {
+                viewText = KavenAbStrings.revealHint
             }
             extendedMediaOverlayNode.update(size: self.imageNode.frame.size, text: viewText, imageSignal: self.currentBlurredImageSignal, imageFrame: self.imageNode.view.convert(self.imageNode.bounds, to: extendedMediaOverlayNode.view), corners: self.currentImageArguments?.corners)
         } else if let extendedMediaOverlayNode = self.extendedMediaOverlayNode {

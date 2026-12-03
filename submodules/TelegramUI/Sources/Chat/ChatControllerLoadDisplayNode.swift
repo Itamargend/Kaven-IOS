@@ -129,6 +129,7 @@ import ComponentFlow
 import ComponentDisplayAdapters
 import UIKitRuntimeUtils
 import ChatHistoryListViewBackend
+import KavenAbPolls
 
 extension ChatControllerImpl {
     func reloadChatLocation(chatLocation: ChatLocation, chatLocationContextHolder: Atomic<ChatLocationContextHolder?>, historyNode: ChatHistoryListNodeImpl, apply: @escaping ((ContainedViewLayoutTransition?) -> Void) -> Void) {
@@ -678,6 +679,17 @@ extension ChatControllerImpl {
     }
     
     func loadDisplayNodeImpl() {
+        // Kaven: a poll in this chat unlocks once its version's video was played to the end, or reveals the next question after a vote (see KAVEN.md).
+        self.kavenAbPollsObserver = NotificationCenter.default.addObserver(forName: KavenAbPolls.didChangeNotification, object: nil, queue: .main, using: { [weak self] notification in
+            guard let self, let messageId = notification.userInfo?["messageId"] as? EngineMessage.Id else {
+                return
+            }
+            self.chatDisplayNode.historyNode.requestMessageUpdate(messageId)
+            if (notification.userInfo?["reveal"] as? Bool) == true {
+                self.chatDisplayNode.historyNode.bumpKavenRevision()
+            }
+        })
+        
         self.navigationBar?.backPressed = { [weak self] in
             guard let self else {
                 return
@@ -1952,7 +1964,8 @@ extension ChatControllerImpl {
                         let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: actions.options == .deleteLocally ? .forLocalPeer : .forEveryone).startStandalone()
                         completion(.dismissWithoutContent)
                     } else if (messages.first?.flags.isSending ?? false) {
-                        let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: .forEveryone, deleteAllInGroup: true).startStandalone()
+                        // Kaven: deleting one version of a poll deletes every version (KAVEN.md).
+                        KavenAbPolls.deleteMessages(engine: self.context.engine, messageIds: Array(messageIds), type: .forEveryone, deleteAllInGroup: true)
                         completion(.dismissWithoutContent)
                     } else {
                         if actions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty {
@@ -3626,6 +3639,11 @@ extension ChatControllerImpl {
         }, requestUnvoteInMessage: { [weak self] id in
             guard let strongSelf = self else {
                 return
+            }
+            
+            // Kaven: a retracted vote on a poll with versions is logged too (see KAVEN.md).
+            if let message = strongSelf.chatDisplayNode.historyNode.messageInCurrentHistoryView(id)?._asMessage() {
+                KavenAbPolls.logVote(message, opaqueIdentifiers: [], accountPeerId: strongSelf.context.account.peerId)
             }
             
             var signal = strongSelf.context.engine.messages.requestMessageSelectPollOption(messageId: id, opaqueIdentifiers: [])

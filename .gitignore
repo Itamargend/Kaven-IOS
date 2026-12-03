@@ -86,3 +86,6 @@ submodules/TelegramApi/ObjC/SwiftPMGenerated/
 submodules/TelegramApi/Tests/SwiftPMGenerated/
 /Telegram.app/
 build/accessibility/
+
+# Kaven: local build config with API keys (never commit)
+build-system/kaven-local-configuration.json

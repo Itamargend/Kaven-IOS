@@ -14,6 +14,7 @@ swift_library(
         "//submodules/AsyncDisplayKit",
         "//submodules/Display",
         "//submodules/TelegramCore",
+        "//submodules/TelegramUI/Components/KavenAbPolls",
         "//submodules/TelegramPresentationData",
         "//submodules/ItemListUI",
         "//submodules/AccountContext",
@@ -63,6 +64,9 @@ swift_library(
         "//submodules/CountrySelectionUI",
         "//submodules/TelegramUI/Components/ShareWithPeersScreen",
         "//submodules/ChatTextLinkEditUI",
+        "//submodules/TelegramUI/Components/SegmentControlComponent",
+        "//submodules/PhotoResources",
+        "//submodules/RadialStatusNode",
     ],
     visibility = [
         "//visibility:public",

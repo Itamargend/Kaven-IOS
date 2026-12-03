@@ -162,7 +162,9 @@ public final class ChatMessageInteractiveMediaBadge: ASDisplayNode {
                             }
                         }
                         self.durationNode.attributedText = convertedText
-                        let durationSize = self.durationNode.measure(CGSize(width: 160.0, height: 160.0))
+                        // Kaven: measure the label as wide as the background (widthForString, 240), or a longer label such
+                        // as "0:05 · Watch to the end to vote" is clipped inside its badge.
+                        let durationSize = self.durationNode.measure(CGSize(width: 240.0, height: 160.0))
                         self.durationNode.frame = CGRect(x: 7.0 + inset, y: 2.0 + UIScreenPixel, width: durationSize.width, height: durationSize.height)
                         currentContentSize = CGSize(width: widthForString(text.string) + 14.0 + inset, height: 18.0)
                     
@@ -245,7 +247,8 @@ public final class ChatMessageInteractiveMediaBadge: ASDisplayNode {
                             transition.updateAlpha(node: sizeNode, alpha: 0.0)
                         }
                         
-                        let durationSize = self.durationNode.measure(CGSize(width: 160.0, height: 160.0))
+                        // Kaven: as wide as the background (see above).
+                        let durationSize = self.durationNode.measure(CGSize(width: 240.0, height: 160.0))
                         if let statusNode = self.mediaDownloadStatusNode {
                             transition.updateAlpha(node: statusNode, alpha: active ? 1.0 : 0.0)
                         }

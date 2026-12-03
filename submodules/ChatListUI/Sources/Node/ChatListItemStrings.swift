@@ -5,6 +5,7 @@ import TelegramUIPreferences
 import TelegramStringFormatting
 import LocalizedPeerData
 import TextFormat
+import KavenAbPolls
 
 private enum MessageGroupType {
     case photos
@@ -465,13 +466,19 @@ public func chatListItemStrings(strings: PresentationStrings, nameDisplayOrder: 
                         }
                     case let poll as TelegramMediaPoll:
                         richTextPreview = nil
-                        messageText = poll.text
                         customEmojiRanges = []
-                        for entity in poll.textEntities {
-                            if case let .CustomEmoji(_, fileId) = entity.type {
-                                let range = NSRange(location: entity.range.lowerBound, length: entity.range.upperBound - entity.range.lowerBound)
-                                let attribute = ChatTextInputTextCustomEmojiAttribute(interactivelySelectedFromPackId: nil, fileId: fileId, file: message.associatedMedia[EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: fileId)] as? TelegramMediaFile)
-                                customEmojiRanges?.append((range, attribute))
+                        if KavenAbPolls.tag(of: poll) != nil {
+                            // Kaven: a poll with versions previews as "Poll with versions", not as one version's
+                            // question (see KAVEN.md).
+                            messageText = KavenAbStrings.pollWithVersions
+                        } else {
+                            messageText = poll.text
+                            for entity in poll.textEntities {
+                                if case let .CustomEmoji(_, fileId) = entity.type {
+                                    let range = NSRange(location: entity.range.lowerBound, length: entity.range.upperBound - entity.range.lowerBound)
+                                    let attribute = ChatTextInputTextCustomEmojiAttribute(interactivelySelectedFromPackId: nil, fileId: fileId, file: message.associatedMedia[EngineMedia.Id(namespace: Namespaces.Media.CloudFile, id: fileId)] as? TelegramMediaFile)
+                                    customEmojiRanges?.append((range, attribute))
+                                }
                             }
                         }
                     case let dice as TelegramMediaDice:

@@ -12,6 +12,7 @@ import TextFormat
 import Markdown
 import Display
 import TelegramStringFormatting
+import KavenAbPolls
 
 struct ChatHistoryEntriesForViewState {
     private var messageStableIdToLocalId: [UInt32: Int64] = [:]
@@ -168,6 +169,9 @@ func chatHistoryEntriesForView(
         }
     }
     
+    // Kaven: scan the loaded history first so multi-question counts and already-voted/closed questions are known before hiding.
+    KavenAbPolls.observeHistory(view.entries.map { $0.message }, accountPeerId: context.account.peerId)
+
     var count = 0
     loop: for entry in view.entries {
         var message = entry.message.withAppliedEphemeralReplacementMessage()
@@ -181,7 +185,12 @@ func chatHistoryEntriesForView(
         if pendingRemovedMessages.contains(message.id) {
             continue
         }
-        
+
+        // Kaven: of a poll with versions, each reader sees only their own version (see KAVEN.md).
+        if KavenAbPolls.isHiddenVersion(message, accountPeerId: context.account.peerId) {
+            continue
+        }
+
         if case let .replyThread(replyThreadMessage) = location, replyThreadMessage.isForumPost {
             if isUndisplayedForumTopicRoot(message, location: location, additionalData: view.additionalData) {
                 continue loop

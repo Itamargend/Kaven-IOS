@@ -14,6 +14,7 @@ import TelegramStringFormatting
 import StorageUsageScreen
 import SettingsUI
 import OverlayStatusController
+import KavenAbPolls
 
 fileprivate struct InitialBannedRights {
     var value: TelegramChatBannedRights?
@@ -429,7 +430,8 @@ extension ChatControllerImpl {
         }
         
         if deleteImmediately {
-            let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: type).startStandalone()
+            // Kaven: deleting one version of a poll deletes every version (KAVEN.md).
+            KavenAbPolls.deleteMessages(engine: self.context.engine, messageIds: Array(messageIds), type: type)
             return
         }
         
@@ -441,7 +443,7 @@ extension ChatControllerImpl {
                 return false
             }
             if value == .commit {
-                let _ = self.context.engine.messages.deleteMessagesInteractively(messageIds: Array(messageIds), type: type).startStandalone()
+                KavenAbPolls.deleteMessages(engine: self.context.engine, messageIds: Array(messageIds), type: type)
                 return true
             } else if value == .undo {
                 self.chatDisplayNode.historyNode.ignoreMessageIds = Set()

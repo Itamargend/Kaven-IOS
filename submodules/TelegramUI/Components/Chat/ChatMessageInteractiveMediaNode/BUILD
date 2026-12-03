@@ -16,6 +16,7 @@ swift_library(
         "//submodules/Display",
         "//submodules/ComponentFlow",
         "//submodules/TelegramCore",
+        "//submodules/TelegramUI/Components/KavenAbPolls",
         "//submodules/TelegramPresentationData",
         "//submodules/TelegramUIPreferences",
         "//submodules/MediaPlayer:UniversalMediaPlayer",

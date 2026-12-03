@@ -39,6 +39,7 @@ import BundleIconComponent
 import VideoPlaybackControlsComponent
 import PhotoResources
 import GlassBackgroundComponent
+import KavenAbPolls
 
 public enum UniversalVideoGalleryItemContentInfo {
     case message(Message, GalleryMediaSubject?)
@@ -969,6 +970,12 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
     private var playerStatusValue: MediaPlayerStatus?
     private let statusDisposable = MetaDisposable()
     
+    // Kaven: a poll version's video unlocks the vote once played to the end (see KAVEN.md).
+    private let kavenWatchDisposable = MetaDisposable()
+    private var kavenWatchTimer: SwiftSignalKit.Timer?
+    private var kavenLatestStatus: MediaPlayerStatus?
+    private var kavenWatcher: KavenAbVideoWatcher?
+    
     private let moreButtonStateDisposable = MetaDisposable()
     private let mediaPlaybackStateDisposable = MetaDisposable()
     
@@ -1201,6 +1208,8 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
     
     deinit {
         self.statusDisposable.dispose()
+        self.kavenWatchDisposable.dispose()
+        self.kavenWatchTimer?.invalidate()
         self.moreButtonStateDisposable.dispose()
         self.mediaPlaybackStateDisposable.dispose()
         self.scrubbingFrameDisposable?.dispose()
@@ -1618,7 +1627,39 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
             var mediaFileStatus: Signal<MediaResourceStatus?, NoError> = .single(nil)
             
             var hintSeekable = false
+            self.kavenWatchTimer?.invalidate()
+            self.kavenWatchTimer = nil
+            self.kavenWatchDisposable.set(nil)
             if let contentInfo = item.contentInfo, case let .message(message, _) = contentInfo {
+                // Kaven: watch a poll version's locked video for its end; clips of up to 30 seconds loop here instead
+                // of ending, so the position is sampled (see KAVEN.md).
+                let kavenAccountPeerId = item.context.account.peerId
+                if KavenAbPolls.lockReason(message, accountPeerId: kavenAccountPeerId) == .video {
+                    self.kavenWatcher = KavenAbVideoWatcher()
+                    self.kavenLatestStatus = nil
+                    self.kavenWatchDisposable.set((videoNode.status
+                    |> deliverOnMainQueue).start(next: { [weak self] status in
+                        self?.kavenLatestStatus = status
+                    }))
+                    let timer = SwiftSignalKit.Timer(timeout: 0.2, repeat: true, completion: { [weak self] in
+                        guard let self, let status = self.kavenLatestStatus, let watcher = self.kavenWatcher else {
+                            return
+                        }
+                        var position = status.timestamp
+                        if case .playing = status.status {
+                            position += (CACurrentMediaTime() - status.generationTimestamp) * status.baseRate
+                        }
+                        if watcher.update(position: position, duration: status.duration) {
+                            KavenAbPolls.markWatched(message, accountPeerId: kavenAccountPeerId)
+                            self.kavenWatchTimer?.invalidate()
+                            self.kavenWatchTimer = nil
+                            self.kavenWatchDisposable.set(nil)
+                        }
+                    }, queue: Queue.mainQueue())
+                    self.kavenWatchTimer = timer
+                    timer.start()
+                }
+                
                 if message.paidContent != nil {
                     disablePictureInPicture = true
                 } else if Namespaces.Message.allNonRegular.contains(message.id.namespace) || message.id.namespace == Namespaces.Message.Local {

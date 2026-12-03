@@ -341,7 +341,8 @@ alternate_icon_folders = [
     "PremiumTurbo",
 ]
 
-composer_icon_folders = ["Telegram"]
+# Kaven: the build has its own icon, not Telegram's (KAVEN.md). Telegram-iOS/Kaven.icon, made from branding/kaven-icon.svg.
+composer_icon_folders = ["Kaven"]
 
 [
     filegroup(
@@ -641,7 +642,7 @@ plist_fragment(
     template =
     """
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>Kaven</string>
     """
 )
 
@@ -1696,7 +1697,7 @@ plist_fragment(
     <key>CFBundleDevelopmentRegion</key>
     <string>en</string>
     <key>CFBundleDisplayName</key>
-    <string>Telegram</string>
+    <string>Kaven</string>
     <key>CFBundleIdentifier</key>
     <string>{telegram_bundle_id}</string>
     <key>CFBundleName</key>
