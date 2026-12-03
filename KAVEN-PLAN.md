@@ -28,9 +28,10 @@ needs from it. The spec stays the source of truth for design decisions.
   themes and English/Hebrew (RTL) are verified in both apps on Telegram's test servers.
 - Phase 3 (package) is complete (2026-12-03), pending only Itamar's final watch, optional newcomer 1-watch test, and
   his explicit go for Phase 4:
-  - Demo Video v2 (`1920×1920`, `60 fps`, silent H.264, `25.1 s`, `4.4 MB` — under 9 MB for instant unblurred web
-    preview on `t.me/s/designers`, `9:41` locked status bar, clean Recents gallery, `"Kaven Studio"` channel, `Reader A
-    -> Pass` vs `Reader B -> Love it` narrative arc, zero spinner frames) is ready at
+  - Demo Video v2 (`1920×1920`, `60 fps`, silent H.264, `26.9 s`, `5.4 MB` — under 9 MB for instant unblurred web
+    preview on `t.me/s/designers`, `9:41` locked status bar, Retina 2.05× zoom-in → tick `A/B Test` OFF→ON → zoom-out
+    into the transformed composer, clean Recents gallery, `"Kaven Studio"` channel, `Reader A -> Pass` vs `Reader B ->
+    Love it` narrative arc, zero spinner frames) is ready at
     `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`, with the 3-panel triptych at
     `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800`).
   - Part 3 Manifesto + Engineering `README.md` (with `Media/preview.jpg`, revenue-engine thesis, exact diff stats, and
@@ -292,9 +293,10 @@ Gate "Clear": three people who haven't seen the project can say what it does aft
 - Done (2026-12-03): Recorded Demo Video v2 natively on iPhone 18 Pro Simulator (`Kaven-IOS`, `9:41` locked status bar,
   clean editorial Recents gallery, `"Kaven Studio"` channel, `Reader A -> Pass` vs `Reader B -> Love it` split) and
   mastered `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` (`1920×1920`, `60 fps`, silent H.264 `yuv420p`,
-  `25.1 s`, `4.4 MB` `< 9 MB` for unblurred `@designers` web preview, smooth fading Liquid Glass pills, frosted touch
-  dots, zero spinner frames) plus `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800` 3-panel triptych);
-  visually verified all 12 QA keyframes.
+  `26.9 s`, `5.4 MB` `< 9 MB` for unblurred `@designers` web preview, Retina 2.05× zoom-in → tick `A/B Test` OFF→ON →
+  zoom-out into the transformed composer, smooth fading Liquid Glass pills, frosted touch dots, zero spinner frames)
+  plus `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800` 3-panel triptych); visually verified all QA
+  keyframes.
 - Done (2026-12-03): Built local unified submission hub `~/Developer/kaven-telegram/kaven-ab-polls` (`Media/`, `ios/` +
   `android/` isolated `Feature/` + `Integration/*.patch`, GPLv2, Part 3 Manifesto README) and verified both patches with
   `git apply --check` (zero errors) against `Telegram-iOS@24638bc` and `DrKLO/Telegram@21f7d10`.
@@ -496,13 +498,15 @@ voters, which Telegram allows only in groups. Summary (the Excel sheet), for exa
 | P-31 | A | 4,812 | 52% | 50.6% to 53.4% |
 | P-31 | B | 4,790 | 61% | 59.6% to 62.4% |
 
-**The 25-second 1:1 iPhone demo (`@designers` style, v2 — `1920×1920`, `60 fps`, `4.4 MB`, `9:41`).**
-- 0 to 7.6 seconds: single large upper-cropped iPhone — the owner switches on `A/B Test`, cycles `Wording`, `Picture`,
-  and `Video` modes, and opens the clean editorial photo picker showing the Version A and Version B posters.
-- 7.6 to 15.2 seconds: two identical iPhones side by side (`Reader A` left, `Reader B` right). Each reader sees a
+**The 27-second 1:1 iPhone demo (`@designers` style, v2 — `1920×1920`, `60 fps`, `5.4 MB`, `9:41`).**
+- 0 to 9.4 seconds: single large upper-cropped iPhone — starts on normal New Poll (`A/B Test` OFF), smoothly zooms in
+  (2.05× Retina) onto the `A/B Test` toggle, clearly ticks it from OFF to green ON, zooms back out as the composer
+  morphs into `Wording | Picture | Video` (`Version A (control)` / `Version B (variant)`), cycles `Picture` and
+  `Video`, and opens the clean editorial photo picker showing the Version A and Version B posters.
+- 9.4 to 16.6 seconds: two identical iPhones side by side (`Reader A` left, `Reader B` right). Each reader sees a
   different blurred poster (`Tap to reveal`, `A/B test`, no `A/B Results`), taps in sync to reveal Aurora Fjord vs
   Sunset Canyon, and votes differently (`Reader A -> Pass`, `Reader B -> Love it`) to set up the winner reveal.
-- 15.2 to 25.1 seconds: single large upper-cropped iPhone — the owner opens `A/B Results` from the poll menu, views the
+- 16.6 to 26.9 seconds: single large upper-cropped iPhone — the owner opens `A/B Results` from the poll menu, views the
   instant populated hero card (`Sunset B ★ Winner`, `+6.6 pts`) and `95% CI` Forest Plot, flips `pts` → `%` (`+13.3%`),
   scrolls past CI whiskers, the 24h trend chart, and country/language splits, and taps `Export` (`CSV`, `Excel`, `PNG`).
 
