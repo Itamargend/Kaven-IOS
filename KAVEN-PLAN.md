@@ -28,12 +28,13 @@ needs from it. The spec stays the source of truth for design decisions.
   themes and English/Hebrew (RTL) are verified in both apps on Telegram's test servers.
 - Phase 3 (package) is complete (2026-12-03), pending only Itamar's final watch, optional newcomer 1-watch test, and
   his explicit go for Phase 4:
-  - Demo Video v3 (`1920×1920`, `60 fps`, silent H.264, `20.0 s`, `5.2 MB` — under 9 MB for instant unblurred web
-    preview on `t.me/s/designers`, `9:41` locked status bar, Retina 2.05× zoom-in → tick `A/B Test` OFF→ON → zoom-out
-    into the transformed composer, physical 1→2 Split and 2→1 Merge phone transitions, direct tap on blue `A/B Results`
-    button with native iOS right-to-left push, clean Recents gallery, `"Kaven Studio"` channel, `Reader A -> Pass` vs
-    `Reader B -> Love it` narrative arc, zero spinner frames) is ready at
-    `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4`, with the 3-panel triptych at
+  - Demo Video v4 (`1920×1920`, true 1:1 `60 fps` composited single-pass directly from native `1206×2622` CFR captures,
+    silent H.264, `19.4 s`, `6.3 MB` — under 9 MB for instant unblurred web preview on `t.me/s/designers`, `9:41` locked
+    status bar, Retina 2.05× zoom-in → tick `A/B Test` OFF→ON → zoom-out into unbroken `Wording → Video → Picture →
+    Recents`, clean 1→2 Split and 2-phone depth-tuck 2→1 Merge with zero pop, direct tap on blue `A/B Results` button
+    with stationary-Dynamic-Island iOS push, smooth 60 fps scroll to the 24h chart & country breakdown, and 0ms-lag
+    `Export` popup) is ready at `~/Developer/kaven-telegram/kaven-ab-polls-demo.mp4` (and published at
+    `kaven-ab-polls/Media/demo.mp4`), with the 3-panel triptych at
     `~/Developer/kaven-telegram/kaven-ab-polls-preview.jpg` (`2400×800`).
   - Part 3 Manifesto + Engineering `README.md` (with `Media/preview.jpg`, revenue-engine thesis, exact diff stats, and
     proposed MTProto TL schema) is pushed on `ab-polls` in both `Kaven-IOS` and `Kaven-ANDROID`.
@@ -507,18 +508,20 @@ voters, which Telegram allows only in groups. Summary (the Excel sheet), for exa
 | P-31 | A | 4,812 | 52% | 50.6% to 53.4% |
 | P-31 | B | 4,790 | 61% | 59.6% to 62.4% |
 
-**The 20-second 1:1 iPhone demo (`@designers` style, v3 — `1920×1920`, `60 fps`, `5.2 MB`, `9:41`).**
-- 0 to 6.6 seconds: single large upper-cropped iPhone — starts on normal New Poll (`A/B Test` OFF), smoothly zooms in
+**The 19-second 1:1 iPhone demo (`@designers` style, v4 — `1920×1920`, true 1:1 `60 fps`, `6.3 MB`, `9:41`).**
+- 0 to 6.8 seconds: single large upper-cropped iPhone — starts on normal New Poll (`A/B Test` OFF), smoothly zooms in
   (2.05× Retina) onto the `A/B Test` toggle, clearly ticks it from OFF to green ON, zooms back out as the composer
-  morphs into `Wording | Picture | Video` (`Version A (control)` / `Version B (variant)`), cycles `Picture` and
-  `Video`, and opens the clean editorial photo picker showing the Version A and Version B posters.
-- 6.6 to 11.3 seconds: physical 1→2 iPhone split transition into two side-by-side iPhones (`Reader A` left, `Reader B`
+  morphs into `Wording | Picture | Video`, cycles unbroken `Wording → Video → Picture`, taps `Version A (control) / Add
+  picture`, and opens the clean editorial Recents picker showing both posters.
+- 6.8 to 11.7 seconds: clean 1→2 iPhone split transition into two side-by-side iPhones (`Reader A` left, `Reader B`
   right). Each reader sees a different blurred poster (`Tap to reveal`, `A/B test`, no `A/B Results`), taps in sync to
-  reveal Aurora Fjord vs Sunset Canyon, and votes differently (`Reader A -> Pass`, `Reader B -> Love it`).
-- 11.3 to 20.0 seconds: physical 2→1 merge into the Owner iPhone — taps the blue `A/B Results` button directly under
-  the poll, triggers a native iOS right-to-left push into the populated hero card (`Sunset B ★ Winner`, `+6.6 pts`) and
-  `95% CI` Forest Plot, flips `pts` → `%` (`+13.3%`), scrolls past CI whiskers, the 24h trend chart, and
-  country/language splits, and taps `Export` (`CSV`, `Excel`, `PNG`).
+  reveal Aurora Fjord vs Sunset Canyon, and votes differently (`Reader A -> Pass`, `Reader B -> Love it`) in frame-locked
+  sync.
+- 11.7 to 19.4 seconds: clean 2-phone depth-tuck merge into the Owner iPhone (Right Sunset tucks behind solid Left
+  Aurora while revealing the blue `A/B Results` button) — taps `A/B Results` directly, triggers a native iOS push
+  (stationary Dynamic Island) into the populated hero card (`Sunset B ★ Winner`, `+6.6 pts`, `95% CI` Forest Plot),
+  flips `pts` → `%` (`+13.4%`), glides smoothly at 60 fps down to `Answers by version`, the 24h `Votes over time` chart,
+  and `By country`, and finishes with a 0ms-lag `Export` tap (`CSV`, `Excel`, `PNG`).
 
 **Title (Option B, locked):** 📊 A/B Polls — Test What Wins Your Audience
 

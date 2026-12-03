@@ -116,7 +116,7 @@ No Telegram API keys are committed to this repository.
 2. Copy `build-system/template_minimal_development_configuration.json` to a gitignored file (for example `build-system/kaven-local-configuration.json`) and fill in your `api_id`, `api_hash`, Apple `team_id`, and a unique `bundle_id` (`org.<random-hex>.Telegram`).
 3. Follow the upstream compilation commands below (see [`KAVEN-PLAN.md`](KAVEN-PLAN.md) for simulator flags and Bazel build invocation).
 4. **Test servers:** Pass `--kaven-test-servers` on first launch after a fresh install and sign in with a Telegram test-server account.
-5. **Testing Reader A / Reader B on one device (debug/simulator):** Place a single-line file `kaven_demo_reader.txt` containing `reader:A` or `reader:B` in the app's `Documents` container and relaunch to preview the subscriber split without a second phone number; delete the file to return to Owner mode.
+5. **Testing Reader A / Reader B on one device (debug/simulator):** Place a single-line file `kaven_demo_reader.txt` containing `A` or `B` in the app's `Documents` container and relaunch to preview the subscriber split without a second phone number; delete the file to return to Owner mode.
 
 For full cross-platform implementation maps and design notes, see [`KAVEN.md`](KAVEN.md), [`KAVEN-PLAN.md`](KAVEN-PLAN.md), and [`KAVEN-POLL-MAP.md`](KAVEN-POLL-MAP.md).
 
